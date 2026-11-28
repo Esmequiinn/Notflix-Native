@@ -457,6 +457,18 @@ static const struct { int corpo, peso; } ESTILOS[TXT_NFONTES] = {
   { 16, PESO_BOLD }, { 17, PESO_REGULAR }, { 16, PESO_REGULAR },
   { 24, PESO_MEDIUM },  // TXT_HERO_META_G
   { 27, PESO_MEDIUM },  // TXT_HERO_META_GG
+  { 27, PESO_MEDIUM },
+  { 28, PESO_BOLD },
+  { 26, PESO_BOLD },
+  { 25, PESO_REGULAR },
+  { 22, PESO_MEDIUM },
+  { 28, PESO_BOLD },
+  { 72, PESO_BOLD },
+  { 26, PESO_REGULAR },
+  { 24, PESO_REGULAR },
+  { 30, PESO_MEDIUM },
+  { 44, PESO_BOLD },
+  { 40, PESO_BOLD },
 };
 
 // CORPO E PESO de um estilo, para teste e diagnostico (o desenho nao usa:

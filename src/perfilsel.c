@@ -19,6 +19,10 @@
 #include "perfilcont.h"
 #include "psparede.h"
 #include "psestilos.h"
+#include "psfundo.h"
+#include "logoapp.h"
+#include "idiomacod.h"
+#include "artehero.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -981,6 +985,12 @@ void perfilsel_evento(const SDL_Event *e) {
   // acao que faz sentido: tentar de novo.
   if (m == 0 && sync_estado() == SYNC_FALHOU &&
       (k == SDLK_RETURN || k == SDLK_KP_ENTER)) { repetir = 1; return; }
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) {
+    if (k == SDLK_DOWN) { if (foco < m - 1) foco++; }
+    else if (k == SDLK_UP) { if (foco > 0) foco--; }
+    else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) escolher(foco);
+    return;
+  }
   if (k == SDLK_RIGHT) { if (foco < m - 1) foco++; }
   else if (k == SDLK_LEFT) { if (foco > 0) foco--; }
   else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) escolher(foco);
@@ -1361,10 +1371,180 @@ static void desenhaPin(void) {
   }
 }
 
+static float nfPsLista = -1.0f;
+static int nfPsAtual = -1, nfPsAnt = -1;
+static float nfPsMix = 1.0f;
+static Uint32 nfPsTroca, nfPsUlt;
+
+static const char *nfPsT(const char *pt, const char *es, const char *en) {
+  int lg = ajustes_idioma();
+  return lg == IDIOMA_PT ? pt : lg == IDIOMA_ES ? es : en;
+}
+
+static void nfPsArte(GfxRect r, const char *cam, float a) {
+  GLuint t = cam && cam[0] ? tex_obter_hero(cam) : 0;
+  if (!t || a <= 0.004f) return;
+  gfx_card_forcar_cover_atual = 1.0f;
+  gfx_tex_aspect_atual = tex_aspecto(cam);
+  gfx_rect(r, t, GFX_CARD, 0.0f, 0.0f, 0.0f, 0.0f, 0, 0, 0, a);
+  gfx_tex_aspect_atual = 0.0f;
+  gfx_card_forcar_cover_atual = 0.0f;
+}
+
+static const char *nfPsFundo(int idx) {
+  const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
+  if (!ci) return NULL;
+  if (ci->backdrop[0]) return ci->backdrop;
+  if (ci->backdropTmdb[0]) return ci->backdropTmdb;
+  return ci->backdropCatalogo[0] ? ci->backdropCatalogo : NULL;
+}
+
+static void nfPsGeneros(const CatItem *ci, char *dst, size_t n) {
+  const char *p = ci->genero;
+  int k = 0;
+  size_t u = 0;
+  dst[0] = 0;
+  while (*p && k < 3) {
+    const char *f = strstr(p, "\xc2\xb7");
+    size_t len = f ? (size_t)(f - p) : strlen(p), a = 0, b = len;
+    char parte[64];
+    while (a < b && p[a] == ' ') a++;
+    while (b > a && p[b - 1] == ' ') b--;
+    if (b - a >= sizeof parte) b = a + sizeof parte - 1;
+    memcpy(parte, p + a, b - a);
+    parte[b - a] = 0;
+    if (parte[0] && strcmp(parte, "Programa de TV") && strcmp(parte, "Filme") &&
+        strcmp(parte, "TV Show") && strcmp(parte, "Movie")) {
+      int w = snprintf(dst + u, n - u, "%s%s", k ? " \xe2\x80\xa2 " : "", parte);
+      if (w < 0 || (size_t)w >= n - u) break;
+      u += (size_t)w;
+      k++;
+    }
+    if (!f) break;
+    p = f + 2;
+  }
+}
+
+static void nfPerfilDesenhar(Uint32 agora) {
+  int i, m = perfis_n(), np;
+  float ant = gfx_escala(), dt, a = animEntrada, y0, passo = 190.0f, alvo;
+  dt = nfPsUlt ? (agora - nfPsUlt) / 1000.0f : 0.016f;
+  if (dt > 0.1f) dt = 0.1f;
+  nfPsUlt = agora;
+  gfx_escala_sair(1.0f);
+  gfx_cor((GfxRect){ 0, 0, 1920.0f, 1080.0f }, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f);
+  psfundo_garantir("", 0);
+  np = psfundo_n();
+  if (np > 0) {
+    if (nfPsAtual < 0) { nfPsAtual = 0; nfPsTroca = agora; nfPsMix = 1.0f; }
+    if (agora - nfPsTroca > 9000u && np > 1) {
+      const char *prox = nfPsFundo(psfundo_indice((nfPsAtual + 1) % np));
+      if (!prox || tex_obter_hero(prox) || tex_falhou(prox)) {
+        nfPsAnt = nfPsAtual;
+        nfPsAtual = (nfPsAtual + 1) % np;
+        nfPsMix = ajustes_animacoes_reduzidas() ? 1.0f : 0.0f;
+        nfPsTroca = agora;
+      }
+    }
+    nfPsMix = anim_mola(nfPsMix, 1.0f, dt, 3.0f);
+    {
+      GfxRect tela = { 0, 0, 1920.0f, 1080.0f };
+      if (nfPsMix < 0.995f && nfPsAnt >= 0) nfPsArte(tela, nfPsFundo(psfundo_indice(nfPsAnt)), a * (1.0f - nfPsMix));
+      nfPsArte(tela, nfPsFundo(psfundo_indice(nfPsAtual)), a * (nfPsAnt >= 0 ? nfPsMix : 1.0f));
+      gfx_veu_css((GfxRect){ 0, 0, 1100.0f, 1080.0f }, 2, 0.0f, 1.0f, 0.9f * a);
+      gfx_veu_css((GfxRect){ 0, 700.0f, 1920.0f, 380.0f }, 0, 0.0f, 1.0f, 0.75f * a);
+    }
+    {
+      const CatItem *ci = cat_item(psfundo_indice(nfPsAtual));
+      if (ci) {
+        float base = 1080.0f - 96.0f, xr = 1920.0f - 68.0f;
+        char gen[160];
+        nfPsGeneros(ci, gen, sizeof gen);
+        if (gen[0]) {
+          TxtLinha g = txt_linha(TXT_NF_SUB, gen, 244, 244, 245, 255);
+          txt_desenhar_alpha(g, xr - g.w, base - g.h, a * nfPsMix);
+          base -= g.h + 14.0f;
+        }
+        if (ci->logo[0]) {
+          const char *url = artehero_logo_sessao_larg(ci, 480.0f);
+          GLuint t = url ? tex_obter_logo_larg(url, 480.0f) : 0;
+          if (t) {
+            float asp = tex_aspecto(url), w = 480.0f, h;
+            if (asp <= 0.0f) asp = 3.0f;
+            h = w / asp;
+            if (h > 160.0f) { h = 160.0f; w = h * asp; }
+            gfx_tex_aspect_atual = 0.0f;
+            gfx_rect((GfxRect){ xr - w, base - h, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a * nfPsMix);
+          }
+        } else {
+          TxtLinha t = txt_linha_corta(TXT_NF_PERFIL_TIT, ci->titulo, 244, 244, 245, 255, 700.0f);
+          txt_desenhar_alpha(t, xr - t.w, base - t.h, a * nfPsMix);
+        }
+      }
+    }
+  }
+  {
+    const char *cam = logoapp_caminho(LOGO_NOVO, LOGO_F_HORIZONTAL);
+    GLuint t = cam && cam[0] ? tex_obter_larg(cam, 170.0f) : 0;
+    if (t) {
+      float asp = tex_aspecto(cam), w = 170.0f, h = asp > 0.0f ? w / asp : 46.0f;
+      gfx_tex_aspect_atual = 0.0f;
+      gfx_rect((GfxRect){ 110.0f, 96.0f, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a);
+    }
+  }
+  {
+    TxtLinha t = txt_linha(TXT_NF_PERFIL_TIT, nfPsT("Escolha um perfil", "Elige un perfil", "Choose a profile"), 244, 244, 245, 255);
+    txt_desenhar_alpha(t, 120.0f, 236.0f, a);
+  }
+  if (m == 0) {
+    TxtLinha e = txt_linha(TXT_NF_SUB, sync_estado() == SYNC_FALHOU
+      ? nfPsT("Não foi possível carregar os perfis. OK: tentar novamente",
+              "No se pudieron cargar los perfiles. OK: intentar de nuevo",
+              "Could not load profiles. OK: try again")
+      : nfPsT("Carregando os perfis…", "Cargando los perfiles…", "Loading profiles…"), 196, 196, 204, 255);
+    txt_desenhar_alpha(e, 120.0f, 340.0f, a);
+    gfx_escala_sair(ant);
+    return;
+  }
+  y0 = 330.0f;
+  alvo = 0.0f;
+  if (y0 + foco * passo + 200.0f > 1080.0f - 40.0f) alvo = (y0 + foco * passo + 200.0f) - (1080.0f - 40.0f);
+  if (nfPsLista < 0.0f) nfPsLista = alvo;
+  nfPsLista = ajustes_animacoes_reduzidas() ? alvo : anim_mola(nfPsLista, alvo, dt, 12.0f);
+  for (i = 0; i < m; i++) {
+    const ContaPerfil *p = perfis_item(i);
+    float f = animFoco[i], d = 150.0f + 20.0f * f;
+    float cy = y0 + i * passo + 85.0f - nfPsLista;
+    float cx = 120.0f + 85.0f;
+    GfxRect av = { cx - d * 0.5f, cy - d * 0.5f, d, d };
+    int c = 170 + (int)(85.0f * f);
+    TxtLinha nome;
+    if (!p) continue;
+    if (cy + d < 300.0f || cy - d > 1080.0f) continue;
+    if (f > 0.02f)
+      gfx_rect((GfxRect){ av.x - 6.0f * f, av.y - 6.0f * f, av.w + 12.0f * f, av.h + 12.0f * f },
+               0, GFX_DISCO, 0, 0, 0, 0, 0.97f, 0.97f, 0.99f, f * a);
+    disco(av, p, f, a, i == foco && pinDe < 0);
+    if (preparando && i == foco) giro(av, agora, a, ajustes_animacoes_reduzidas());
+    nome = txt_linha_corta(TXT_NF_PERFIL, p->nome, c, c, c, 255, 600.0f);
+    txt_desenhar_alpha(nome, cx + 85.0f + 36.0f, cy - nome.h * 0.5f, a);
+    if (p->temPin) {
+      TxtLinha sel = txt_linha(TXT_CAPTION, "PIN", 226, 228, 236, 255);
+      float px = cx + 85.0f + 36.0f + nome.w + 18.0f;
+      GfxRect pil = { px, cy - (sel.h + 10.0f) * 0.5f, sel.w + 32.0f, sel.h + 10.0f };
+      gfx_cor(pil, NV_RAIO_PILL, 1.0f, 1.0f, 1.0f, (0.12f + 0.1f * f) * a);
+      txt_desenhar_alpha(sel, pil.x + 16.0f, pil.y + 5.0f, a);
+    }
+  }
+  gfx_escala_sair(ant);
+  if (animPin > 0.004f) desenhaPin();
+}
+
 void perfilsel_desenhar(Uint32 agora) {
   int i, m = perfis_n();
   float d, vao, largura, x, subida, a;
   int reduzida = ajustes_animacoes_reduzidas();
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) { nfPerfilDesenhar(agora); return; }
 
   ponteiro_camada();
   ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, NULL, 0, 0);

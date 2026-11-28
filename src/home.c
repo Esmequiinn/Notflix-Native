@@ -56,6 +56,8 @@ static void heroTempoInicio(int indice) {
 #include "artehero.h"
 #include "logotitulo.h"
 #include "colecoes.h"
+#include "logoapp.h"
+#include "menu.h"
 #include "colfileiras.h"
 #include "addons.h"   /* addons_nome_por_id: o addon de um grupo de colecoes */
 #include "gif.h"
@@ -274,6 +276,10 @@ static Fileira fileiras[MAX_FIL] = {
   { "Em alta",              FILEIRA_NORMAL,   8, 16 },
 };
 static int nFileiras = 3;
+static int nfAtivo(void);
+static int nfColunas(int r);
+static int nfHeroBtn;
+static Uint32 nfExpDesde;
 static int retomarIndice = -1;
 static char retomarId[64];
 static unsigned retomarRev, retomarAplicada;
@@ -2614,6 +2620,7 @@ static void home_evento_(const SDL_Event *e) {
       if (focoHero) {
         okDesde = 0; okPressionando = 0; okLongDisparado = 0; okHold = 0.0f;
         if (dur >= NV_HOLD_MS) abrirMenuCartaz();
+        else if (nfAtivo() && nfHeroBtn == 0) pedidoTocar = 1;
         else pedidoAbrir = 1;
         return;
       }
@@ -2725,6 +2732,12 @@ static void home_evento_(const SDL_Event *e) {
   heroUltTecla = SDL_GetTicks();
   // O DESTAQUE E UM DEGRAU ACIMA DA FILEIRA 0, e nao uma fileira do vetor: as
   // setas dele sao tratadas aqui e nao chegam ao focus_mover.
+  if (focoHero && nfAtivo() && (k == SDLK_RIGHT || k == SDLK_LEFT)) {
+    if (k == SDLK_RIGHT) { if (nfHeroBtn == 0) nfHeroBtn = 1; else heroPasso(1); }
+    else if (nfHeroBtn == 1) nfHeroBtn = 0;
+    else if (heroPosDe(heroIntencao()) > 0) { heroAutoDesligado = 1; heroPasso(-1); }
+    return;
+  }
   if (focoHero) {
     if (k == SDLK_RIGHT) { heroPasso(1); return; }
     if (k == SDLK_LEFT) {
@@ -2764,6 +2777,9 @@ static void home_evento_(const SDL_Event *e) {
       return;
     }
   }
+  if (nfAtivo() && k == SDLK_RIGHT && foco.fileira >= 0 && foco.fileira < nFileiras &&
+      foco.coluna >= nfColunas(foco.fileira) - 1) return;
+  if (nfAtivo() && k == SDLK_LEFT && foco.coluna == 0) return;
   if (k == SDLK_RIGHT) {
     // O `&&` aqui era um curto-circuito com efeito colateral: escrito como
     // `if (fileira == 0 && !focus_mover(...))`, o focus_mover so era chamado
@@ -2939,6 +2955,9 @@ static int heroiCuradoriaIndice(void) {
 }
 
 static void sincronizarFileiras(void) {
+#ifdef NV_LINUX_DESKTOP
+  if (getenv("NUVIO_UI_PREVIEW")) return;
+#endif
   desc_ocultar_vistos_atualizar();
   int nCat = cat_n_fileiras(), r, destino = 0;
   int assin = assinaturaPrefs();
@@ -3831,7 +3850,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     int alvo = -1;
     // COM O DESTAQUE EM FOCO, a arte e escolhida por ele — pela seta ou pelo
     // carrossel — e nao pelo card que ficou para tras nas fileiras.
-    if (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras) {
+    if (!focoHero && !nfAtivo() && foco.fileira >= 0 && foco.fileira < nFileiras) {
       int i = fileiraItemIndice(&fileiras[foco.fileira], foco.coluna);
       if (fileiras[foco.fileira].tipo == FILEIRA_CATALOGOS)
         i = -1;
@@ -3877,8 +3896,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
       if (heroDesejado != heroPendente) heroDesejadoEm = agora;
       heroDesejado = heroPendente;
       heroDirDesejado = 0;   // seguir o cartaz nao e carrossel: esvanece
-    } else if (alvo < 0 && agora >= heroTrocaEm &&
-               (!focoHero || agora - heroUltTecla >= HOME_HERO_OCIO_MS) &&
+    } else if (alvo < 0 && agora >= heroTrocaEm && (!nfAtivo() || focoHero) &&
+               (!focoHero || nfAtivo() || agora - heroUltTecla >= HOME_HERO_OCIO_MS) &&
                !heroAutoDesligado &&
                // Com o trailer tocando, preparando ou ainda dentro da janela
                // finita de fonte, o carrossel espera. Se o ajuste for desligado
@@ -4290,6 +4309,7 @@ int home_streaming_barra(const int **pastas) {
 float home_topo_fracao(void) {
   float f;
   // Barra no topo (#461): so com o foco no destaque, como a pilula na pagina rolada.
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) return 1.0f;
   if (ajustes_home_layout() != HOME_LAYOUT_DINAMICA) return ajustes_menu_topo() ? (float)focoHero : 1.0f;
   f = 1.0f + dinHeroY() / 140.0f;
   return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
@@ -6122,7 +6142,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
   int enabled = heroSetting || posterSetting, motivo = HERO_GATE_READY;
   if (!enabled) heroTrailerVetoLog();   // so imprime quando a linha esta Ligada
   // Destino deste foco: o cartaz (modo No card) ou o retangulo do destaque.
-  const int destCartao = !focoHero && posterSetting == AJ_TRAILER_CARTAZ_CARD;
+  const int destCartao = !focoHero && (posterSetting == AJ_TRAILER_CARTAZ_CARD || (nfAtivo() && posterSetting));
   // The card owns its identity and readiness; a hidden hero may never draw
   // the pending title, and Dynamic layout scrolls only the hero offscreen.
   const int itemAtual = destCartao ? cartaoTrailerItem : heroAtual;
@@ -6167,7 +6187,8 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     int noCartaz = !focoHero && posterSetting &&
                    (destCartao || (ajustes_hero_ligado() && ajustes_home_layout() != HOME_LAYOUT_DINAMICA)) &&
                    (destCartao || heroPendente == heroAtual) &&
-                   agora - heroPendenteEm >= (Uint32)(ajustes_expandir_poster_atraso() * 1000.0f);
+                   (nfAtivo() ? agora - nfExpDesde >= 5000u
+                              : agora - heroPendenteEm >= (Uint32)(ajustes_expandir_poster_atraso() * 1000.0f));
     // No card: the focused card drawn last frame must accept the video.
     if (destCartao) noCartaz = noCartaz && cartaoTrailerPode && itemAtual >= 0;
     if (destCartao && !cartaoAssentado(agora)) cartaoTrailerServe = 0;
@@ -7835,8 +7856,11 @@ static void homeResidencia(void) {
   }
 }
 
+#include "home_notflix.inc"
+
 static void home_desenhar_(Uint32 agora) {
   homeResidencia();
+  if (nfAtivo()) { nfDesenhar(agora); return; }
   // Nao conservar ponteiros para o catalogo de outro quadro/perfil quando
   // nenhuma tela de titulo publica um item (pasta, social ou estado vazio).
   temItemFoco = 0;

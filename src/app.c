@@ -856,6 +856,28 @@ static int iniciarPoliticaFonte(int preferida, int manual) {
 #include "partes.h"
 #include "logrede.h"
 #include <stdio.h>
+#define novidades202_primeira_vez() ((void)0)
+#define novidades201_primeira_vez() ((void)0)
+#define novidades20_primeira_vez() ((void)0)
+#define diagnostico_intro_primeira_vez() ((void)0)
+#define registro_aviso_primeira_vez() ((void)0)
+#define sintro_primeira_vez() ((void)0)
+#define novidades_primeira_vez() ((void)0)
+#define novidades11_primeira_vez() ((void)0)
+#define novidades12_primeira_vez() ((void)0)
+#define novidades13_primeira_vez() ((void)0)
+#define novidades131_primeira_vez() ((void)0)
+#define novidades132_primeira_vez() ((void)0)
+#define novidades133_primeira_vez() ((void)0)
+#define novidades134_primeira_vez() ((void)0)
+#define novidades139_primeira_vez() ((void)0)
+#define novidades142_primeira_vez() ((void)0)
+#define novidades148_primeira_vez() ((void)0)
+#define novidades170_primeira_vez() ((void)0)
+#define novidades1312_primeira_vez() ((void)0)
+#define telemetria_primeira_vez() ((void)0)
+#define recintro_primeira_vez() ((void)0)
+#define novcartao_decidir(a, b, c) ((void)(a), (void)(b), (void)(c))
 
 static Tela tela = TELA_HOME;
 #ifdef NV_LINUX_DESKTOP
@@ -3756,6 +3778,9 @@ int app_iniciar(const char *dirArte) {
   menu_iniciar();
   arranque_etapa("app_iniciar/perfil_iniciar");
   perfil_iniciar();
+#ifdef NV_LINUX_DESKTOP
+  if (uiPreview && getenv("NUVIO_UI_PREVIEW_PERFIS")) perfis_preview_falsos();
+#endif
   // ANTES do primeiro sync e da primeira descoberta: salvos_aplicar_catalogo
   // marca `naLista` no catalogo do cache, entao o painel e a Biblioteca ja
   // abrem certos no primeiro quadro. Ler depois faria a lista local piscar.
@@ -6912,7 +6937,6 @@ void app_atualizar(float dt, Uint32 agora) {
   novidades201_atualizar(dt, agora);
   novidades202_atualizar(dt, agora);
   novcartao_atualizar(dt, agora);
-  dicascontrole_home_livre(app_home_recebe_teclas(), dt);
   dicascontrole_atualizar(dt, agora);
   telemetria_atualizar(dt, agora);
   recintro_atualizar(dt, agora);

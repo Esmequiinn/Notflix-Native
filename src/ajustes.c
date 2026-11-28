@@ -928,7 +928,7 @@ static const char *V_POSTER_PROV[] = { "Desligado", "SpatialPosters", "RPDB", "M
 // A terceira e so "Dinâmica" (dono, 13/10: "pode tirar o apple tv"). A chave
 // era a do antigo tema de cor, que desde 03/10 se chama "Da arte"; a traducao
 // dela agora e a do layout. O valor gravado continua HOME_LAYOUT_DINAMICA.
-static const char *V_HOME_LAYOUT[] = { "Moderna", "Padrão", "Dinâmica" };
+static const char *V_HOME_LAYOUT[] = { "Moderna", "Padrão", "Dinâmica", "Notflix" };
 // "Fonte automatica" (issue #130). O INDICE e o gravado (fonteAutoLocal) e o
 // FONTEAUTO_* de fonteauto.h: 0 = a regra de pontuacao, 1 = a primeira da
 // lista do addon, e so ela — o "Auto-play first source" do Nuvio.
@@ -1573,7 +1573,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Chave do RPDB"),
   ACAO("Modelo de URL dos pôsteres"),
   ACAO("Testar pôsteres"),
-  ESC("Layout da home",             V_HOME_LAYOUT, 3), // local: ver V_HOME_LAYOUT
+  ESC("Layout da home",             V_HOME_LAYOUT, 4), // local: ver V_HOME_LAYOUT
   ACAO("Chave do AllDebrid"),
   ACAO("Testar chave do AllDebrid"),
   ACAO("Chave do Real-Debrid"),
@@ -5636,7 +5636,7 @@ static void sistemaConsultar(void) {
   }, sistemaLoc, (int)sizeof sistemaLoc);
 }
 static void sistemaRecolher(void) {}
-#elif defined(NV_WEBOS) || defined(NV_TPK)
+#elif defined(NV_WEBOS)
 // WEBOS AND NATIVE TIZEN: the TV builds. The webOS compiler defines __linux__
 // like any other Linux target and the toolchain has no webOS macro of its
 // own, so the target identity is spelled by the build: -DNV_WEBOS in
@@ -6295,7 +6295,7 @@ int ajustes_perfil_restaurar(int perfil) {
   fonteregra_perfil_restaurar(perfil);
   memcpy(v, valor, sizeof v);
   int existe = perfilLerVetor(perfil, v, tem);
-  if (!tem[AJ_MENU_TOPO]) { v[AJ_MENU_TOPO] = 0; tem[AJ_MENU_TOPO] = 1; }
+  if (!tem[AJ_MENU_TOPO]) { v[AJ_MENU_TOPO] = 1; tem[AJ_MENU_TOPO] = 1; }
   if (!tem[AJ_ABAS_ESTILO]) { v[AJ_ABAS_ESTILO] = 0; tem[AJ_ABAS_ESTILO] = 1; }
   if (perfil != perfis_ativo()) tem[AJ_COLECAO_EXIBICAO] = 0;
   else if (!tem[AJ_COLECAO_EXIBICAO]) { v[AJ_COLECAO_EXIBICAO] = 0; tem[AJ_COLECAO_EXIBICAO] = 1; }

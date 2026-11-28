@@ -16,6 +16,9 @@
 #define HV_H 520.0f
 #define HV_QR 340.0f
 int homevazio_ativo(int fileiras) {
+#ifdef NV_LINUX_DESKTOP
+  if (getenv("NUVIO_UI_PREVIEW")) return 0;
+#endif
   if (sessao_logada() && sync_estado() != SYNC_PRONTO && !sync_ultimo_ok()) return 0;
   if (!addons_n()) return 1;
   if (fileiras || desc_montando()) return 0;

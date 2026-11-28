@@ -208,6 +208,7 @@ namespace NuvioTpk
         {
             Etapa("begin nui-oncreate");
             base.OnCreate();
+            try { setenv("NUVIO_LOCALE", Tizen.System.SystemSettings.LocaleLanguage ?? "", 1); } catch (Exception) { }
             Etapa("ok nui-oncreate");
             string dados = DirectoryInfo.Data;
             if (string.IsNullOrEmpty(etapasArq)) etapaAnterior = RodarEtapas(dados);

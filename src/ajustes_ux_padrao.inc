@@ -97,7 +97,7 @@
   // ultimo degrau e o ingles. Quem prefere outro troca em Ajustes -> Interface,
   // e a escolha fica gravada (e desliga o automatico).
   0, 2, 1,          /* language, animations Automatic, resolution 1080p */
-  AJ_TEMA_DINAMICA, /* tema (cor de destaque): Da arte desde a 2.0 (dono, 05/10/2026: era Imersiva) */
+  0,                /* tema (cor de destaque): Branco */
   0,                /* cor da logo (so com tema dinamico): ligada */
   // O COMENTARIO ANTIGO AQUI ESTAVA ERRADO, e o erro so nao machucou por sorte.
   // Ele dizia `0, 0, /* versao, espaco */` logo depois do idioma, mas esta
@@ -147,8 +147,8 @@
   0,                /* chave do fanart.tv: acao (o valor mora em fanart.txt) */
   0,                /* diagnostico */
   0,                /* teste de velocidade: acao */
-  0, 0, 0, 0,       /* explorar, guia, agenda, perfil na barra lateral: ligados */
-  0,                /* trailer do cartaz em foco: Desligado (AJ_TRAILER_CARTAZ_*; DEFAULT do web) */
+  1, 1, 0, 1,       /* explorar, guia, agenda, perfil: solo agenda visible */
+  2,                /* trailer do cartaz em foco: No card */
   0,                /* itens por fileira: 12, como sempre foi (ver V_ITENS_FIL) */
   TXT_FAMILIA_INTER,/* fonte da interface: independente da legenda */
   3,                /* efeitos visuais do .tpk: minimos */
@@ -157,7 +157,7 @@
   0, 0,             /* endereco, testar: acoes */
   0,                /* posteres personalizados: DESLIGADO (indice 0) */
   0, 0, 0, 0, 0, 0,/* endereco, token, parametros, chave, modelo, testar: acoes */
-  0,                /* layout da home: Moderna (a de sempre) */
+  3,                /* layout da home: Notflix */
   0, 0, 0, 0, 0, 0, 0, 0, /* chaves e testes de debrid: acoes */
   1,                /* usar sempre o Cinemeta: DESLIGADO (V_LIGA: 1 = Desligado) -> catalogo primeiro */
   // Notas na linha do titulo: de fabrica so o que a linha ja mostrava antes de
@@ -182,7 +182,7 @@
   0,                /* diagnostico da Live TV: acao */
   0,                /* modo do player da Live TV: A, o load de sempre */
   0,                /* proxy de TS da Live TV: LIGADO (V_LIGA: 0 = Ligado) */
-  0,                /* relogio na tela: LIGADO (V_LIGA: 0 = Ligado), o de sempre */
+  1,                /* relogio na tela: desligado */
   0,                /* posicao do relogio: Automatica, a de sempre */
   0,                /* selo de assistido nos posteres: LIGADO (V_LIGA: 0 = Ligado) */
   // Seekr DESLIGADO (V_LIGA: 1 = Desligado): sem chave nao ha o que mostrar, e
@@ -248,7 +248,7 @@
 #endif
   1, /* Dolby Vision in MKV (2.0.2, experimental): Desligado */
   0, /* send history to the Nuvio account (2.0.2, per profile): Ligado */
-  0, /* social features (2.0.2, per profile): Ligado */
+  1, /* social features: desligado */
   0, 0, /* add-on order (action; list lives in fonteregra.c) and use of it: Nao */
   0, /* play while verifying the first auto source (2.0.2): Ligado */
   0, /* warm connections when a title opens (2.0.2): Ligado */
@@ -273,7 +273,7 @@
   5, /* owner decision #256: configurable countdown in seconds */
   2, /* interface mode: Auto; saved TV=0 and Mobile=1 retain their meaning */
   0, /* Mic button in search (.tpk): Automatico, local */
-  0, /* menu position (#461): Na lateral, the rail as always */
+  1, /* menu position: top */
   0, /* collection tabs style (#205): Chips, as always */
   0, /* Android keyboard: Automatico, the IME opens by itself as always */
   0, /* subtitle outline colour (#475): Preto, as always */

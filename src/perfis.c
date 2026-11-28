@@ -443,6 +443,22 @@ void perfis_teste_definir(const char *const *nomes, const int *pin, int quantos,
 }
 #endif
 int           perfis_n(void)         { return n; }
+#ifdef NV_LINUX_DESKTOP
+void perfis_preview_falsos(void) {
+  static const char *nomes[] = { "Esme", "Quique", "Mami", "Rober", "Pruebas" };
+  static const char *cores[] = { "#E50914", "#F5A623", "#7ED321", "#4A90E2", "#9013FE" };
+  int i;
+  n = 5;
+  memset(lista, 0, sizeof lista);
+  for (i = 0; i < n; i++) {
+    lista[i].indice = i + 1;
+    snprintf(lista[i].nome, sizeof lista[i].nome, "%s", nomes[i]);
+    snprintf(lista[i].corHex, sizeof lista[i].corHex, "%s", cores[i]);
+    lista[i].primario = i == 0;
+  }
+  escolhido = 0;
+}
+#endif
 const ContaPerfil *perfis_item(int i)     { return (i >= 0 && i < n) ? &lista[i] : NULL; }
 
 const ContaPerfil *perfis_item_ativo(void) {

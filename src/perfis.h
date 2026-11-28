@@ -155,4 +155,7 @@ int  perfis_verificar_pin(int indice, const char *pin);
 // conta anterior — ou seja, ESCREVENDO progresso no perfil errado.
 void perfis_esquecer(void);
 
+#ifdef NV_LINUX_DESKTOP
+void perfis_preview_falsos(void);
+#endif
 #endif

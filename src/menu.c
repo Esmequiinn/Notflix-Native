@@ -28,6 +28,9 @@
 #include "ponteiro.h"
 #include "home.h"
 #include "colecoes.h"
+#include "logoapp.h"
+#include "idiomacod.h"
+#include "tex_cache.h"
 #define NV_ESCALA_TELA   // o arquivo inteiro mede pela tela virtual (escala.h)
 #include "escala.h"
 #include <math.h>
@@ -1448,8 +1451,8 @@ static TopoCapsula topoSel = { .em = -1 }, topoFoc = { .em = -1 };
 // Busca por ultimo. O perfil nao entra: e o circulo avulso.
 static int topoLista(int *ordem) {
   int n = 0, i;
-  for (i = 0; i < MENU_N; i++) if (i != MENU_BUSCAR && mostra(i)) ordem[n++] = i;
   if (mostra(MENU_BUSCAR)) ordem[n++] = MENU_BUSCAR;
+  for (i = 0; i < MENU_N; i++) if (i != MENU_BUSCAR && mostra(i)) ordem[n++] = i;
   return n;
 }
 
@@ -1469,9 +1472,19 @@ static void topoMover(int dir) {
   if (p >= 0 && p < n) linha = ordem[p];
 }
 
+static const char *nfRotulo(const char *pt, const char *es, const char *en) {
+  int lg = ajustes_idioma();
+  return lg == IDIOMA_PT ? pt : lg == IDIOMA_ES ? es : en;
+}
+
 static const char *topoRotulo(int i) {
-  // "Perfil e Stats" nao cabe na pilula do topo em pt-BR; na barra vale so "Perfil".
-  return i == MENU_PERFIL ? i18n("Perfil") : ROTULOS[i];
+  switch (i) {
+    case MENU_BIBLIOTECA: return nfRotulo("Minha lista", "Mi lista", "My List");
+    case MENU_AGENDA:     return nfRotulo("Calendário", "Calendario", "Calendar");
+    case MENU_AJUSTES:    return nfRotulo("Configurações", "Configuración", "Settings");
+    case MENU_PERFIL:     return i18n("Perfil");
+    default:              return ROTULOS[i];
+  }
 }
 
 // A tira medida: larguras das pilulas (rotulo + 2 x respiro; a Busca quadrada),
@@ -1581,63 +1594,65 @@ static void topoCapsula(const TopoCapsula *c, float x0, float y, int foco, float
   gfx_cor(r, 0.5f, 0xf3 / 255.0f, 0xf2 / 255.0f, 0xef / 255.0f, (foco ? 1.0f : .18f) * ca);
 }
 
+#define NF_BAR_H      88.0f
+#define NF_BAR_GUT    68.0f
+#define NF_NAV_H      52.0f
+#define NF_NAV_PAD    24.0f
+#define NF_NAV_MARGEM 6.0f
+
+static float nfNavLargura(int i) {
+  if (i == MENU_BUSCAR) return NF_NAV_H;
+  return 2.0f * NF_NAV_PAD + (float)txt_linha(TXT_NF_NAV, topoRotulo(i), 255, 255, 255, 255).w;
+}
+
 static void topoDesenhar(void) {
-  TopoTira t;
-  int k;
-  float a, x0, y, fAv;
-  int focos = aberto || desliza >= 0.002f || expande > 0.004f;
-  MenuGeo g = { 0 }, gAv = { 0 };
-  topoMedir(&t);
-  x0 = floorf((NV_TELA_W - t.larg) * 0.5f);   // compacta e centrada na tela
-  y = TOPO_CY - TOPO_PILULA_H * 0.5f;
-  g.x = x0 - TOPO_TRILHA; g.y = TOPO_Y; g.w = t.larg + 2.0f * TOPO_TRILHA; g.h = TOPO_H; g.raio = TOPO_H * 0.5f;
-  gAv.x = TOPO_X; gAv.y = TOPO_Y; gAv.w = gAv.h = TOPO_H; gAv.raio = TOPO_H * 0.5f;
-  // Fechada vale a opacidade que a tela pediu (0 fora da home); abrindo ela
-  // nasce pela rampa do veu, e fechando volta para la.
-  a = fmaxf(tvPilAlfa, anim_suave(desliza));
-  if (a <= 0.01f) {
-    // Escondida: uma faixa na borda de cima abre ao passar, como a rail recolhida.
-    if (ponteiro_ativo()) ponteiro_alvo(0, 0, NV_TELA_W, MK(20.0f), ponteiroLinha, NULL, destino, 0);
-    return;
-  }
-  // O veu desce do alto: luz ESCURA centrada acima da barra, morrendo no meio da tela.
-  if (desliza > 0.002f)
-    gfx_luz_canto((GfxRect){ 0, 0, NV_TELA_W, 760.0f }, 0.0f, g.x + g.w * 0.5f, -700.0f, 1400.0f,
-                  0, 0, 0, NV_MENU_VEU * desliza);
-  if (aberto) {
-    ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, ponteiroFora, 0, 0);
-    ponteiro_alvo(g.x, g.y, g.w, g.h, NULL, NULL, 0, 0);
-  }
-  desenhaMaterial(&g, a);
-  desenhaMaterial(&gAv, a);
-  // O perfil: o avatar e do tamanho de uma pilula, dentro do seu circulo de
-  // trilha (CHIP_D = TAB_PILL_H); em foco ganha o aro claro.
-  fAv = focos ? animFoco[MENU_RODAPE] : 0.0f;
-  tvAvatar((GfxRect){ gAv.x + TOPO_TRILHA, gAv.y + TOPO_TRILHA, TOPO_PILULA_H, TOPO_PILULA_H }, a);
-  if (fAv > 0.01f) gfx_vidro_borda((GfxRect){ gAv.x, gAv.y, gAv.w, gAv.h }, 0.5f, .75f * fAv * a);
-  if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(gAv.x, gAv.y, gAv.w, gAv.h, ponteiroLinha, NULL, MENU_RODAPE, 0);
-  gfx_recorte(g.x, g.y, g.w, g.h);
-  // As capsulas por BAIXO dos rotulos: selecao, e o foco por cima dela.
-  topoCapsula(&topoSel, x0, y, 0, a);
-  if (focos) topoCapsula(&topoFoc, x0, y, 1, a);
-  for (k = 0; k < t.n; k++) {
-    GfxRect r = { x0 + topoPilulaX(&t, k), y, t.ws[k], TOPO_PILULA_H };
-    int i = t.ordem[k];
-    float px = topoPilulaX(&t, k), fm, sm, tr, tg, tb, ta;
-    // A27 ink: #F3F2EF at .74 idle (.80 on the opaque fallback) -> 1.0 as the
-    // selection arrives, then #121316 as the focus capsule covers the pill.
-    fm = focos ? limita01(topoFoc.a) * topoCobre(px, t.ws[k], &topoFoc) : 0.0f;
-    sm = limita01(topoSel.a) * topoCobre(px, t.ws[k], &topoSel);
-    tr = anim_mistura(0xf3, 0x12, fm) / 255.0f;
-    tg = anim_mistura(0xf2, 0x13, fm) / 255.0f;
-    tb = anim_mistura(0xef, 0x16, fm) / 255.0f;
-    ta = a * anim_mistura(ajustes_vidro() && !gfx_efeitos_minimos() ? .74f : .80f, 1.0f, fmaxf(sm, fm));
-    if (ponteiro_ativo() && a > 0.5f) ponteiro_alvo(r.x, r.y, r.w, r.h, ponteiroLinha, NULL, i, 0);
-    if (i == MENU_BUSCAR) iconeTraco(i, r.x + r.w * 0.5f, y + TOPO_PILULA_H * 0.5f, TOPO_ICONE, tr, tg, tb, ta);
+  int ordem[NV_MENU_FOCOS], n = topoLista(ordem), k;
+  float a = fmaxf(tvPilAlfa, anim_suave(desliza));
+  float ant = gfx_escala(), larg = 0.0f, x, cy = NF_BAR_H * 0.5f;
+  int focos = aberto;
+  if (a <= 0.01f) return;
+  gfx_escala_sair(1.0f);
+  if (home_notflix_rolado()) gfx_cor((GfxRect){ 0, 0, 1920.0f, NF_BAR_H }, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, a);
+  else gfx_veu_css((GfxRect){ 0, 0, 1920.0f, NF_BAR_H + 60.0f }, 1, 0.0f, 1.0f, 0.84f * a);
+  for (k = 0; k < n; k++) larg += nfNavLargura(ordem[k]) + 2.0f * NF_NAV_MARGEM;
+  x = floorf((1920.0f - larg) * 0.5f);
+  for (k = 0; k < n; k++) {
+    int i = ordem[k];
+    float w = nfNavLargura(i), px = x + NF_NAV_MARGEM;
+    GfxRect r = { px, cy - NF_NAV_H * 0.5f, w, NF_NAV_H };
+    int foco = focos && linha == i, sel = destino == i;
+    float tr = 1.0f, tg = 1.0f, tb = 1.0f, ta = 0.82f;
+    if (foco) { gfx_cor(r, 0.5f, 1.0f, 1.0f, 1.0f, a); tr = tg = tb = 20 / 255.0f; ta = 1.0f; }
+    else if (sel && i != MENU_BUSCAR) { gfx_cor(r, 0.5f, 1.0f, 1.0f, 1.0f, 0.2f * a); ta = 1.0f; }
+    if (i == MENU_BUSCAR) iconeTraco(i, r.x + r.w * 0.5f, cy, 32.0f, tr, tg, tb, ta * a);
     else {
-      TxtLinha l = txt_linha_corta(TOPO_TXT, topoRotulo(i), 255, 255, 255, 255, t.rotMax);
-      txt_desenhar_tom(l, r.x + (r.w - l.w) * 0.5f, y + (TOPO_PILULA_H - l.h) * 0.5f, tr, tg, tb, ta);
+      TxtLinha l = txt_linha(TXT_NF_NAV, topoRotulo(i), 255, 255, 255, 255);
+      txt_desenhar_tom(l, r.x + (r.w - l.w) * 0.5f, cy - l.h * 0.5f, tr, tg, tb, ta * a);
+    }
+    x += w + 2.0f * NF_NAV_MARGEM;
+  }
+  {
+    float av = 52.0f, ax = NF_BAR_GUT, ay = cy - av * 0.5f;
+    int foco = focos && linha == MENU_RODAPE;
+    if (foco) gfx_cor((GfxRect){ ax - 6.0f, ay - 6.0f, av + 40.0f, av + 12.0f }, 0.2f, 1.0f, 1.0f, 1.0f, a);
+    tvAvatar((GfxRect){ ax, ay, av, av }, a);
+    {
+      float c = foco ? 20 / 255.0f : 1.0f;
+      GfxRect seta = { ax + av + 10.0f, cy - 4.0f, 14.0f, 8.0f };
+      gfx_girar(1.5707963f, seta.x + seta.w * 0.5f, seta.y + seta.h * 0.5f);
+      gfx_rect((GfxRect){ seta.x + 3.0f, seta.y - 3.0f, 8.0f, 14.0f }, 0, GFX_PLAY, 0, 0, 0, 0, c, c, c, 0.82f * a);
+      gfx_sem_girar();
     }
   }
-  gfx_sem_recorte();
+  {
+    const char *cam = logoapp_caminho(LOGO_NOVO, LOGO_F_HORIZONTAL);
+    GLuint t = cam && cam[0] ? tex_obter_larg(cam, 150.0f) : 0;
+    if (t) {
+      float asp = tex_aspecto(cam), w = 150.0f, h = asp > 0.0f ? w / asp : 40.0f;
+      if (h > 40.0f) { h = 40.0f; w = h * asp; }
+      gfx_tex_aspect_atual = 0.0f;
+      gfx_rect((GfxRect){ 1920.0f - NF_BAR_GUT - w, cy - h * 0.5f, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a);
+    }
+  }
+  gfx_escala_sair(ant);
 }

@@ -108,6 +108,7 @@ namespace NuvioTpk
     {
         [DllImport("libdl.so.2")] static extern IntPtr dlopen(string path, int flags);
         [DllImport("libdl.so.2")] static extern IntPtr dlsym(IntPtr h, string sym);
+        [DllImport("libc.so.6", EntryPoint = "setenv")] static extern int definirAmbiente(string name, string value, int overwrite);
         [DllImport("libdl.so.2")] static extern IntPtr dlerror();
         [DllImport("libecore_wayland.so.1")] static extern IntPtr ecore_wl_window_find(uint id);
         [DllImport("libecore_wayland.so.1")] static extern byte ecore_wl_window_keygrab_set(IntPtr win, string key, int mod, int notMod, int priority, int modo);
@@ -156,6 +157,7 @@ namespace NuvioTpk
         protected override void OnCreate()
         {
             base.OnCreate();
+            try { definirAmbiente("NUVIO_LOCALE", SystemSettings.LocaleLanguage ?? "", 1); } catch (Exception) { }
             var dir = Tizen.Applications.Application.Current.DirectoryInfo;
             string dados = dir.Data;
             string raiz = Path.GetFullPath(Path.Combine(dir.Resource, ".."));
