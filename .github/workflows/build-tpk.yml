@@ -1,9 +1,7 @@
 name: Build TPK
 
-# Builds the Tizen 6+ packages (NuvioTpk60 for 6.0, NuvioTpk65 for 6.5/7,
-# NuvioTpk for 8/9, e.g. Samsung S95C) the same way
-# `NV_TPK_PACOTES="NuvioTpk60 NuvioTpk65 NuvioTpk" bash tools/tpk.sh` does on a
-# computer, and uploads the .tpk files as one downloadable artifact.
+# Builds NuvioTpk40 (Tizen 4 to 5.5) and NuvioTpk (Tizen 8/9) and publishes
+# them in the "notflix-nativa" release.
 #
 # Runs on pushes to master that touch app code, and by hand: Actions tab ->
 # Build TPK -> Run workflow. The integration branch is pushed together with
@@ -21,21 +19,21 @@ on:
     inputs:
       pacotes:
         description: "Packages to build (space separated)"
-        default: "NuvioTpk60 NuvioTpk65 NuvioTpk"
+        default: "NuvioTpk40 NuvioTpk"
 
 concurrency:
   group: build-tpk-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     env:
-      NV_TPK_PACOTES: ${{ github.event.inputs.pacotes || 'NuvioTpk60 NuvioTpk65 NuvioTpk' }}
+      NV_TPK_PACOTES: ${{ github.event.inputs.pacotes || 'NuvioTpk40 NuvioTpk' }}
       # No P2P engine on CI (it lives on the owner's disk, not in the repo).
       NUVIO_P2P_MOTOR: none
       DOTNET_ROOT: ${{ github.workspace }}/.dotnet
@@ -44,6 +42,23 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Write local.properties
+        env:
+          NOTFLIX_PROPERTIES: ${{ secrets.NOTFLIX_PROPERTIES }}
+        run: |
+          if [ -z "$NOTFLIX_PROPERTIES" ]; then
+            echo "::error::Falta el secreto NOTFLIX_PROPERTIES (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          printf '%s\n' "$NOTFLIX_PROPERTIES" > local.properties
+          bash tools/env.sh --require-core > /dev/null
+
+      - name: Stamp package version
+        run: |
+          for m in tizen-tpk/NuvioTpk*/tizen-manifest.xml; do
+            sed -i 's/ version="1.0.0"/ version="1.0.${{ github.run_number }}"/' "$m"
+          done
 
       # tools/tpk.sh compiles libnuvio.so inside a linux/arm/v5 container.
       - name: Enable ARM emulation for Docker
@@ -130,6 +145,16 @@ jobs:
       - name: Upload TPK
         uses: actions/upload-artifact@v4
         with:
-          name: NuvioTpk
+          name: NotflixTpk
           path: build/tpk/*.tpk
           if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete notflix-nativa --yes --cleanup-tag || true
+          gh release create notflix-nativa build/tpk/*.tpk \
+            --title "Notflix nativa ${{ github.run_number }}" \
+            --notes "NuvioTpk40: teles 2018-2020 (Tizen 4 a 5.5). NuvioTpk: teles 2024 en adelante (Tizen 8 y 9)." \
+            --target "${{ github.sha }}" --latest

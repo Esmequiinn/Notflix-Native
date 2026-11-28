@@ -97,6 +97,7 @@ int player_aberto(void);
 #endif
 int video_registro_negado(void); /* video.h: motivo do trailer bloqueado */
 #include "trailerimdb.h"
+#include "trailerytb.h"
 #include "trailerapple.h"
 #include "trailerfonte.h"
 #include "ponteiro.h"
@@ -5982,7 +5983,7 @@ static void desenhaAtalhos(int r, float y) {
 }
 
 static const char *heroTrailerYoutube(const char *imdb) {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(NV_TPK)
   size_t j, tam;
   if (!extras_hero_trailer_obter(imdb, heroTrailerYoutubeId,
                                  sizeof heroTrailerYoutubeId)) return NULL;
@@ -6240,8 +6241,10 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     // que nao vai acontecer. Tambem libera a rotacao se o conjunto ficou sem memoria.
     heroTrailerTentado = heroTrailerMemoriaFalhou || heroTrailerJaTocou(ci->imdb);
     if (heroTrailerTentado) goto trailer_hero_fim;
+#ifndef NV_TPK
     trailerapple_pedir(ci->imdb, ci->titulo, ci->meta, ci->tipo[0] ? !strcmp(ci->tipo, "series") : 0);
-#ifdef __EMSCRIPTEN__
+#endif
+#if defined(__EMSCRIPTEN__) || defined(NV_TPK)
     // A consulta do hero e so /videos; extras_pedir (ficha, creditos,
     // relacionados e imagens) continua reservado para a pagina de detalhe.
     extras_hero_trailer_pedir(ci->imdb,
@@ -6253,7 +6256,7 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     if (!trailerfonte_tizen() || trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
   } else {
     decorrido = agora - heroTrailerDesde;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(NV_TPK)
     // O worker tem uma janela de retry própria. Chamar aqui é barato e
     // idempotente enquanto a mesma fonte ainda pode chegar; depois de uma
     // falha transitória, o cooldown deixa a mesma obra tentar de novo sem
@@ -6337,6 +6340,14 @@ static void home_trailer_passo_(int topo, float dt, Uint32 agora) {
     c.youtube = c.youtubeIdiomaPreferido > 0 ? heroTrailerYoutube(ci->imdb) : NULL;
     if (heroTrailerFalhas & (1u << TRF_YOUTUBE)) { c.youtube = NULL; c.youtubeIdiomaPreferido = 0; }
     c.youtubeRespondeu = 1;
+#elif defined(NV_TPK)
+    { const char *yt = heroTrailerYoutube(ci->imdb);
+      if (yt) trailerytb_pedir(yt);
+      c.youtube = yt ? trailerytb_url(yt) : NULL;
+      c.youtubeRespondeu = venceu ||
+        (extras_hero_trailer_respondeu(ci->imdb) && (!yt || trailerytb_respondeu(yt)));
+      if (heroTrailerFalhas & (1u << TRF_YOUTUBE)) { c.youtube = NULL; c.youtubeRespondeu = 1; }
+      c.apple = NULL; c.appleRespondeu = 1; }
 #else
     c.youtubeRespondeu = venceu;
 #endif

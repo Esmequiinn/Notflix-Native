@@ -24,7 +24,7 @@
   0,                /* fundo em tela cheia: LIGADO (perfil; fabrica: desligado) */
   0,                /* background do hero: seleção automática */
   1,                /* destaque com outra arte: DESLIGADO (mesma foto do card, 19/09) */
-  1,                /* trailer no destaque: DESLIGADO (V_LIGA: 1 = Desligado) */
+  0,                /* trailer no destaque: LIGADO */
 
   FIL_LIMITE_PADRAO,/* limite de fileiras: 7, o pedido do dono (espelho de fileiras.c) */
   0,                /* ordenar fileiras: acao */
@@ -96,7 +96,7 @@
   // ter escolhido e pior do que ler em ingles sem ter escolhido — por isso o
   // ultimo degrau e o ingles. Quem prefere outro troca em Ajustes -> Interface,
   // e a escolha fica gravada (e desliga o automatico).
-  0, 2, 0,          /* language, animations Automatic, resolution Automatic */
+  0, 2, 1,          /* language, animations Automatic, resolution 1080p */
   AJ_TEMA_DINAMICA, /* tema (cor de destaque): Da arte desde a 2.0 (dono, 05/10/2026: era Imersiva) */
   0,                /* cor da logo (so com tema dinamico): ligada */
   // O COMENTARIO ANTIGO AQUI ESTAVA ERRADO, e o erro so nao machucou por sorte.
@@ -151,8 +151,8 @@
   0,                /* trailer do cartaz em foco: Desligado (AJ_TRAILER_CARTAZ_*; DEFAULT do web) */
   0,                /* itens por fileira: 12, como sempre foi (ver V_ITENS_FIL) */
   TXT_FAMILIA_INTER,/* fonte da interface: independente da legenda */
-  0,                /* efeitos visuais do .tpk: automatico (adaptativo, ate o nivel 1) */
-  2,                /* glass interface: Automatic */
+  3,                /* efeitos visuais do .tpk: minimos */
+  1,                /* glass interface: Off */
   1,                /* servidor P2P: DESLIGADO (V_LIGA: 1 = Desligado) */
   0, 0,             /* endereco, testar: acoes */
   0,                /* posteres personalizados: DESLIGADO (indice 0) */

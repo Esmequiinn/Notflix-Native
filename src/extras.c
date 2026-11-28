@@ -2274,6 +2274,17 @@ int extras_hero_trailer_obter(const char *imdb, char *dst, unsigned cap) {
   return ok;
 }
 
+int extras_hero_trailer_respondeu(const char *imdb) {
+  char id[24];
+  int r;
+  normalizarHeroId(imdb, id, sizeof id);
+  if (!id[0] || !desc_chave_tmdb()[0] || !ajustes_tmdb_trailers()) return 1;
+  pthread_mutex_lock(&heroTrailerTrava);
+  r = !strcmp(heroTrailerPedido, id) && !heroTrailerVivo && heroTrailerExecutada == heroTrailerGer;
+  pthread_mutex_unlock(&heroTrailerTrava);
+  return r;
+}
+
 int extras_hero_trailer_idioma_preferido(const char *imdb) {
   char id[24];
   int preferido;

@@ -17,6 +17,10 @@ void trailerfonte_definir_imdb_tizen(int sim) { imdbTizen = sim ? 1 : 0; }
 int  trailerfonte_imdb_tizen(void) { return imdbTizen >= 0 ? imdbTizen : NV_REC_URL[0] != 0; }
 
 static int existe(int fonte, int tizen) {
+#ifdef NV_TPK
+  (void)tizen;
+  return fonte == TRF_YOUTUBE || fonte == TRF_IMDB;
+#else
   switch (fonte) {
     case TRF_APPLE:   return 1;
     case TRF_IMDB:
@@ -33,6 +37,7 @@ static int existe(int fonte, int tizen) {
 #endif
     default:          return 0;
   }
+#endif
 }
 
 int trailerfonte_ordem(int ajuste, int tizen, int ordem[3]) {
@@ -40,7 +45,11 @@ int trailerfonte_ordem(int ajuste, int tizen, int ordem[3]) {
   // MP4 16:9 com a tarja embutida, no <video> do app; YouTube na Samsung e o
   // embed que falha na AU7000 (#82/#86/#136). Melhor imagem primeiro, o que
   // mais falha por ultimo — e tudo DENTRO do app antes do iframe de terceiro.
+#ifdef NV_TPK
+  static const int AUTO[3] = { TRF_YOUTUBE, TRF_IMDB, TRF_APPLE };
+#else
   static const int AUTO[3] = { TRF_APPLE, TRF_IMDB, TRF_YOUTUBE };
+#endif
   int i, n = 0;
   if (ajuste == TRF_APPLE || ajuste == TRF_IMDB || ajuste == TRF_YOUTUBE) {
     if (existe(ajuste, tizen)) ordem[n++] = ajuste;
@@ -53,11 +62,7 @@ int trailerfonte_ordem(int ajuste, int tizen, int ordem[3]) {
 }
 
 // .tpk: Apple la e so video (ver trailerfonte.h, trailerfonte_ordem_cheia).
-#ifdef NV_TPK
-static int imdbPrimeiroCheia = 1;
-#else
 static int imdbPrimeiroCheia = 0;
-#endif
 int  trailerfonte_imdb_primeiro_cheia(void) { return imdbPrimeiroCheia; }
 void trailerfonte_definir_imdb_primeiro_cheia(int sim) { imdbPrimeiroCheia = sim ? 1 : 0; }
 
@@ -82,7 +87,11 @@ int trailerfonte_ordem_cheia(int ajuste, int tizen, int som, int ordem[3]) {
 
 // Destaque/cartaz da home que pode CONTINUAR com som na pagina do titulo
 // (ver trailerfonte.h). 1 so no .tpk com NV_TRAILER_CONTINUA_DETALHE.
+#ifdef NV_TPK
+static int imdbPrimeiroDestaque = 0;
+#else
 static int imdbPrimeiroDestaque = NV_TRAILER_CONTINUA_DETALHE;
+#endif
 int  trailerfonte_imdb_primeiro_destaque(void) { return imdbPrimeiroDestaque; }
 void trailerfonte_definir_imdb_primeiro_destaque(int sim) { imdbPrimeiroDestaque = sim ? 1 : 0; }
 

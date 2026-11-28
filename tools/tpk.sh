@@ -306,7 +306,7 @@ for p in $PACOTES; do
   dotnet build "$H/$p.csproj" -c Release -nologo -v q -p:TizenManifestFile="$MAN" $FLAG_TEXTO
   TPK=$(find "$H/bin/Release" -name '*.tpk' | head -1)
   [ -n "$TPK" ] || { echo "$p: dotnet nao gerou .tpk" >&2; exit 1; }
-  cp "$TPK" "$SAIDA/Nuvio-$VER-$p${NUVIO_TPK_TEXTO:+-texto}.tpk"
+  cp "$TPK" "$SAIDA/Notflix-$VER-$p${NUVIO_TPK_TEXTO:+-texto}.tpk"
 done
 
 echo "[3/3] conferindo"

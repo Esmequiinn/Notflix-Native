@@ -43,6 +43,10 @@ static TituloTempo detalheTempo;
 #include "extras.h"
 #include "trailer.h"
 #include "trailerimdb.h"
+#include "trailerytb.h"
+#if defined(__EMSCRIPTEN__) || defined(NV_TPK)
+#define NV_TRAILER_ESCADA 1
+#endif
 #include "trailerapple.h"
 #include "trailerfonte.h"
 #include "player.h"
@@ -393,7 +397,7 @@ static int    trailerTentado = 0;
 // proximo degrau uma vez.
 static int    trailerEtapa = 0;
 static Uint32 trailerPrazo = 0;
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
 // 1 = the chain began with the dubbed YouTube trailer: fallback is Apple -> IMDb.
 static int    trailerDublado = 0;
 // 1 = the chain is the fullscreen "Watch trailer": same fallback, reopened fullscreen.
@@ -521,10 +525,19 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
   if (k >= 0 && k < extras_n_trailers() && extras_trailer_yt(k)[0]) c.youtube = extras_trailer_yt(k);
   else if (extras_n_trailers() > 0 && extras_trailer_yt(0)[0]) { k = 0; c.youtube = extras_trailer_yt(0); }
   c.youtubeIdiomaPreferido = extras_trailer_idioma_preferido(k);
+  c.youtubeRespondeu = !extras_carregando();
+#elif defined(NV_TPK)
+  { const char *yt = NULL;
+    if (k >= 0 && k < extras_n_trailers() && extras_trailer_yt(k)[0]) yt = extras_trailer_yt(k);
+    else if (extras_n_trailers() > 0 && extras_trailer_yt(0)[0]) yt = extras_trailer_yt(0);
+    if (yt) trailerytb_pedir(yt);
+    c.youtube = yt ? trailerytb_url(yt) : NULL;
+    c.youtubeRespondeu = !extras_carregando() && (!yt || trailerytb_respondeu(yt));
+    c.apple = NULL; c.appleRespondeu = 1; }
 #else
   (void)k;
-#endif
   c.youtubeRespondeu = !extras_carregando();
+#endif
   d = cheia ? trailerfonte_escolher_cheia(aj, tz, trailerfonte_com_som(tz), &c, &u, &q)
             : trailerfonte_escolher(aj, tz, &c, &u, &q);
   if (d == TRF_ABRE) {
@@ -552,9 +565,17 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
 // A URL que a fonte `qual` tem para o titulo agora, ou NULL. E o degrau
 // seguinte do prazo do fundo (detail_atualizar): la a ordem ja foi decidida,
 // so falta saber se aquela fonte tem o que tocar.
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
 static const char *trailerUrlDaFonte(int qual) {
   const CatItem *ci = cat_item(idx);
+#ifdef NV_TPK
+  switch (qual) {
+    case TRF_IMDB:  return ci && ci->imdb[0] ? trailerimdb_url(ci->imdb, NULL) : NULL;
+    case TRF_YOUTUBE:
+      return extras_n_trailers() > 0 && extras_trailer_yt(0)[0] ? trailerytb_url(extras_trailer_yt(0)) : NULL;
+    default: return NULL;
+  }
+#else
   switch (qual) {
     case TRF_APPLE: return ci && ci->imdb[0] ? trailerapple_url(ci->imdb) : NULL;
     case TRF_IMDB:  return ci && ci->imdb[0] && trailerfonte_imdb_tizen() ? trailerimdb_url(ci->imdb, NULL) : NULL;
@@ -562,6 +583,7 @@ static const char *trailerUrlDaFonte(int qual) {
       return extras_n_trailers() > 0 && extras_trailer_yt(0)[0] ? extras_trailer_yt(0) : NULL;
     default: return NULL;
   }
+#endif
 }
 #endif
 static int temporada = 0;            // temporada ESCOLHIDA (nao a focada)
@@ -1658,7 +1680,9 @@ static void abrirInterno(const HomeItem *it) {
     // recomendacoes (a API exige Referer, que o navegador nao deixa por, e o
     // CORS dela so aceita imdb.com — #136).
     if (trailer_suportado() && ci && ci->imdb[0]) {
+#ifndef NV_TPK
       trailerapple_pedir(ci->imdb, ci->titulo, ci->meta, ehSerie());
+#endif
       if (!trailerfonte_tizen() || trailerfonte_imdb_tizen()) trailerimdb_pedir(ci->imdb);
     }
   }
@@ -2696,7 +2720,7 @@ static void tocarTrailerCheio(int k) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     trailerEtapa = 0; trailerPrazo = 0;   // tela cheia: so o teclado fecha
     trailer_abrir(u, tela, ajustes_trailer_som(), 1);
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
     // Same deadline/fallback ladder as autoplay (trailerEscada), fullscreen.
     trailerEtapa = qual;
     trailerDublado = qual == TRF_YOUTUBE;
@@ -2721,7 +2745,7 @@ static void tocarTrailerCheio(int k) {
 #endif
 }
 
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
 static void trailerEscada(Uint32 agora, int topo) {
   // O PRAZO. Tocou: o prazo morre (buffering depois de `playing` nao e
   // falha). Nao tocou a tempo, ou o elemento deu erro (trailer_atualizar
@@ -3785,7 +3809,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
         trailerTentado = 1;
         trailer_abrir(u, tela, ajustes_trailer_som(), 0);
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
         // A etapa e a FONTE aberta (TRF_*), para o prazo saber qual e a
         // proxima na ordem do ajuste (trailerfonte_depois).
         trailerEtapa = qual;
@@ -3795,7 +3819,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
 #endif
       }
     }
-#ifdef __EMSCRIPTEN__
+#ifdef NV_TRAILER_ESCADA
     trailerEscada(agora, topo);
 #endif
     // trailer_mostra_video: no .tpk a arte fica ate o recorte do zoom
