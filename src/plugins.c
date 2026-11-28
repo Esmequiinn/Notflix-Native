@@ -308,6 +308,7 @@ static void carregar(void) {
   perfil = perfis_ativo_addons();
   nomeEstado(usuario, perfil, nome, sizeof nome);
   t = dados_ler(nome);
+  n->ligado = 1;
   for (l = t ? strtok_r(t, "\n", &salva) : NULL; l; l = strtok_r(NULL, "\n", &salva)) {
     if (!strncmp(l, "ligado\t", 7)) n->ligado = atoi(l + 7) != 0;
     else if (!strncmp(l, "rev\t", 4)) {

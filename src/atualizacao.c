@@ -1079,6 +1079,21 @@ void atualizacao_mostrar_se_houver(void) {
   char *visto;
   int g;
   if (aberto || !mtx) return;
+#ifdef NV_TPK
+  {
+    int pode;
+    SDL_LockMutex(mtx);
+    pode = pronto && podeAtualizarTpk() && !soEncenada;
+    if (pode) estado = AT_INSTALANDO;
+    SDL_UnlockMutex(mtx);
+    if (pode) {
+      SDL_Thread *t = SDL_CreateThread(fioBaixarSo, "nv-baixar-so", NULL);
+      if (t) { SDL_DetachThread(t); fioInst = t; }
+      else { SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx); }
+    }
+    return;
+  }
+#endif
   SDL_LockMutex(mtx);
   if (!pronto || !tagNova[0] || geracaoVista == geracao) { SDL_UnlockMutex(mtx); return; }
   g = geracao;

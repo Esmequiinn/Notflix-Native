@@ -54,8 +54,13 @@ jobs:
           printf '%s\n' "$NOTFLIX_PROPERTIES" > local.properties
           bash tools/env.sh --require-core > /dev/null
 
-      - name: Stamp package version
+      - name: Stamp version
         run: |
+          VER="2.1.${{ github.run_number }}"
+          echo "NF_VER=$VER" >> "$GITHUB_ENV"
+          sed -i -E 's/("version"[[:space:]]*:[[:space:]]*")[^"]*"/\1'"$VER"'"/' deploy/app/appinfo.json
+          sed -i -E 's/^([[:space:]]+version=")[0-9.]*"/\1'"$VER"'"/' tools/tizen-config.xml
+          bash tools/env.sh --env-file /tmp/nf-env && grep -q "NV_VERSAO=$VER" /tmp/nf-env
           for m in tizen-tpk/NuvioTpk*/tizen-manifest.xml; do
             sed -i 's/ version="1.0.0"/ version="1.0.${{ github.run_number }}"/' "$m"
           done
@@ -154,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete notflix-nativa --yes --cleanup-tag || true
-          gh release create notflix-nativa build/tpk/*.tpk \
-            --title "Notflix nativa ${{ github.run_number }}" \
-            --notes "NuvioTpk40: teles 2018-2020 (Tizen 4 a 5.5). NuvioTpk: teles 2024 en adelante (Tizen 8 y 9). Se instala con Apps2Samsung." \
+          gh release create "v$NF_VER" build/tpk/*.tpk build/tpk/libnuvio-$NF_VER-tpk-arm.so build/tpk/libnuvio-$NF_VER-tpk40-arm.so \
+            --title "Notflix nativa $NF_VER" \
+            --notes "NuvioTpk40: teles 2018-2020 (Tizen 4 a 5.5). NuvioTpk: teles 2024 en adelante (Tizen 8 y 9). La primera vez se instala con Apps2Samsung; despues la app se actualiza sola." \
             --target "${{ github.sha }}" --latest

@@ -184,14 +184,14 @@
   0,                /* proxy de TS da Live TV: LIGADO (V_LIGA: 0 = Ligado) */
   1,                /* relogio na tela: desligado */
   0,                /* posicao do relogio: Automatica, a de sempre */
-  0,                /* selo de assistido nos posteres: LIGADO (V_LIGA: 0 = Ligado) */
+  1,                /* selo de assistido nos posteres: desligado */
   // Seekr DESLIGADO (V_LIGA: 1 = Desligado): sem chave nao ha o que mostrar, e
   // cada titulo aberto gasta uma consulta da cota diaria da pessoa.
   1,                /* miniaturas do Seekr */
   0, 0,             /* chave e teste do Seekr: acoes */
   1,                /* fita de miniaturas: DESLIGADA (V_LIGA: 1 = Desligado), uma so */
   0,                /* sincronia da miniatura: 0 s (a documentacao: nada automatico) */
-  0,                /* ao sair do player: a home, minimizando na ilha (com o relogio) */
+  1,                /* ao sair do player: pagina do titulo */
   0,                /* perguntar o que achou nos creditos: LIGADO (V_LIGA: 0 = Ligado) */
   2,                /* espera pelos add-ons: 5 s (#221; indice 2 da lista do #202) */
   0,                /* ver o registro na tela: acao */
@@ -272,7 +272,7 @@
   1, /* auto-skip credits, only with a real start+end marker: Desligado */
   5, /* owner decision #256: configurable countdown in seconds */
   2, /* interface mode: Auto; saved TV=0 and Mobile=1 retain their meaning */
-  0, /* Mic button in search (.tpk): Automatico, local */
+  2, /* Mic button in search: off */
   1, /* menu position: top */
   0, /* collection tabs style (#205): Chips, as always */
   0, /* Android keyboard: Automatico, the IME opens by itself as always */

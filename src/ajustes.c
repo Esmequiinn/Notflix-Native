@@ -7538,7 +7538,24 @@ static int maisContar(int sec, char *resumo, size_t n) {
 // --- NAVEGACAO SOBRE TELA[] ---------------------------------------------------
 // Item desenhado agora? Opcao de grupo fechado nao e — nem desenhada, nem
 // alcancada pelo cima/baixo.
+static int nfOculta(int op) {
+  switch (op) {
+    case AJ_LEG_LINGUA2: case AJ_LEG2_TAMANHO: case AJ_LEG2_FONTE: case AJ_LEG2_COR: case AJ_LEG2_OPACIDADE:
+    case AJ_LEG2_FUNDO: case AJ_LEG2_POSICAO: case AJ_LEG2_BORDA: case AJ_LEG2_COR_BORDA:
+    case AJ_LEG2_NEGRITO: case AJ_LEG2_ATRASO: case AJ_LEG2_RESTAURAR: case AJ_LEG2_POS:
+    case AJ_SELO_VISTO: case AJ_AMIGOS_ESTILO: case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL:
+    case AJ_RAIL_MODERNA: case AJ_RAIL: case AJ_RAIL_BLUR: case AJ_MIC_BUSCA: case AJ_RELOGIO: case AJ_RELOGIO_12H:
+    case AJ_RELOGIO_POS: case AJ_SAIDA_PLAYER: case AJ_MANTER_VIDEO: case AJ_MANTER_PRAZO: case AJ_MURAL_TITULOS:
+    case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_SOCIAL: case AJ_NOVIDADES20: case AJ_DICASCONTROLE:
+    case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 static int visivel(int i) {
+  if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && nfOculta(TELA[i].op)) return 0;
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && TELA[i].op == AJ_FALHA_ADDON_LIMITE) return 0;
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC &&
       TELA[i].op == AJ_ICONE_APP && !apoiador_ativo()) return 0;
