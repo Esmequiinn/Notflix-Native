@@ -156,5 +156,5 @@ jobs:
           gh release delete notflix-nativa --yes --cleanup-tag || true
           gh release create notflix-nativa build/tpk/*.tpk \
             --title "Notflix nativa ${{ github.run_number }}" \
-            --notes "NuvioTpk40: teles 2018-2020 (Tizen 4 a 5.5). NuvioTpk: teles 2024 en adelante (Tizen 8 y 9)." \
+            --notes "NuvioTpk40: teles 2018-2020 (Tizen 4 a 5.5). NuvioTpk: teles 2024 en adelante (Tizen 8 y 9). Se instala con Apps2Samsung." \
             --target "${{ github.sha }}" --latest
