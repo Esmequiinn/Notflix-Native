@@ -1110,6 +1110,14 @@ static float aj2PilulaOn(int op, int ligado) {
 }
 static float aj2PilulaEstado(int op, float xDir, float yc, int ligado, float a) {
   float on = aj2PilulaOn(op, ligado);
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) {
+    GfxRect r = { xDir - 80.0f, yc - 22.0f, 80.0f, 44.0f };
+    float t = 0.60f + 0.40f * on;
+    gfx_cor(r, 0.5f, anim_mistura(58.0f, 229.0f, on) / 255.0f, anim_mistura(58.0f, 9.0f, on) / 255.0f,
+            anim_mistura(66.0f, 20.0f, on) / 255.0f, a);
+    gfx_cor((GfxRect){ r.x + 4.0f + on * 36.0f, r.y + 4.0f, 36.0f, 36.0f }, 0.5f, t, t, t, a);
+    return 80.0f;
+  }
   TxtLinha tOff = ajTxt(TXT_V3_PILL, "Desligado");
   TxtLinha tOn = txt_linha(TXT_V3_PILL, "Ligado", 22, 22, 26, 255);
   // As DUAS strings sao desenhadas em crossfade: a largura nao pode seguir so

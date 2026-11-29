@@ -3175,7 +3175,7 @@ static int ajOpcaoDisponivel(int op) {
 #endif
   return op != AJ_LAYOUT_AJUSTES || ajLayoutSelecionavel();
 }
-int ajustes_layout_lista(void) { return !ajLayoutSelecionavel() || valor[AJ_LAYOUT_AJUSTES] == 1; }
+int ajustes_layout_lista(void) { return 1; }
 int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
