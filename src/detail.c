@@ -737,6 +737,11 @@ static const int ORDEM_FILME_NF[] = {
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES, SEC_PROGTEMP };
 enum { NFD_PLAY, NFD_INICIO, NFD_EPIS, NFD_SIMIL, NFD_TRAILER, NFD_FONTES, NFD_LISTA, NFD_VISTO, NFD_N };
 static int nfdAtivo(void);
+static float nfdRapido(float v, float alvo, float dt) {
+  float d = alvo - v, passo = fmaxf(fabsf(d) * fminf(1.0f, dt * 22.0f), 7000.0f * dt);
+  if (fabsf(d) <= passo || ajustes_animacoes_reduzidas()) return alvo;
+  return v + (d > 0.0f ? passo : -passo);
+}
 static void nfdEpisodio(GfxRect r, int c, float f, float a);
 static void nfdRelacionados(float x, float y, float a, int primeiro, int limite);
 static int nfdSecaoOculta(int r);
@@ -4176,7 +4181,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
 #ifdef NV_TOUCH_UI
       if (!toquerol_livre(&toqueSec[r]))
 #endif
-      scrollSec[r] = anim_mola2(&velSec[r], scrollSec[r], alvo, dt, NV_MOLA2_SCROLL);
+      scrollSec[r] = nfdAtivo() ? nfdRapido(scrollSec[r], alvo, dt) : anim_mola2(&velSec[r], scrollSec[r], alvo, dt, NV_MOLA2_SCROLL);
     }
     // A fileira de episodios rola ATRAS da aba de temporada mesmo sem o foco:
     // e o que da ao seletor a resposta visual que ele perdeu ao deixar de
@@ -4188,9 +4193,8 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         epAncora < foco.nColunas[SEC_EPISODIOS]) {
       float ax = xItem(SEC_EPISODIOS, epAncora) - ANC(NV_DETP_X);
       if (ax < 0.0f) ax = 0.0f;
-      scrollSec[SEC_EPISODIOS] = anim_mola2(&velSec[SEC_EPISODIOS],
-                                            scrollSec[SEC_EPISODIOS], ax, dt,
-                                            NV_MOLA2_SCROLL);
+      scrollSec[SEC_EPISODIOS] = nfdAtivo() ? nfdRapido(scrollSec[SEC_EPISODIOS], ax, dt)
+                                            : anim_mola2(&velSec[SEC_EPISODIOS], scrollSec[SEC_EPISODIOS], ax, dt, NV_MOLA2_SCROLL);
     } }
 
   // --- rolagem VERTICAL -----------------------------------------------------
@@ -4255,7 +4259,10 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   if (toquerol_livre(&toqueDetalhe)) { scrollY = toquerol_clamp(scrollY, 0, fmaxf(0, docFim - NV_TELA_H)); velY = 0; }
   else
 #endif
-  scrollY = anim_mola2(&velY, scrollY, alvoY, dt, nfdAtivo() ? 24.0f : NV_MOLA2_SCROLL);
+  if (nfdAtivo()) {
+    velY = 0.0f;
+    scrollY = nfdRapido(scrollY, alvoY, dt);
+  } else scrollY = anim_mola2(&velY, scrollY, alvoY, dt, NV_MOLA2_SCROLL);
 }
 
 // ---------------------------------------------------------------------------
