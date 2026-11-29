@@ -214,7 +214,7 @@ static char epShow[24];
 static int  epPedTemp, epPedNum;
 static NvPerfilSessao epComentSessao;
 static int  nComent;
-static struct { char titulo[120], ano[8], imdb[16], poster[NV_ARTE_URL_MAX]; } rel[EX_REL_MAX];
+static struct { char titulo[120], ano[8], imdb[16], poster[NV_ARTE_URL_MAX], fundo[NV_ARTE_URL_MAX]; } rel[EX_REL_MAX];
 // Vistos: um bit por episodio, ate 40 episodios em 20 temporadas. Vetor fixo
 // porque a consulta acontece no DESENHO de cada card, a cada quadro — uma
 // busca em lista ali custaria mais que a resposta.
@@ -1333,8 +1333,13 @@ static void *buscar(void *arg) {
           int nr = 0;
           while (p2 && nr < EX_REL_MAX) {
             const char *pf = js_fim(p2);
-            char t[120] = "", dt[16] = "", pp[200] = "";
+            char t[120] = "", dt[16] = "", pp[200] = "", bp[200] = "";
             long tid;
+            if (js_texto(p2, pf, "backdrop_path", bp, sizeof bp) && bp[0] == '/') {
+              char url3[230];
+              snprintf(url3, sizeof url3, "https://image.tmdb.org/t/p/w780%s", bp);
+              snprintf(bp, sizeof bp, "%s", url3);
+            } else bp[0] = 0;
             js_texto(p2, pf, serie ? "name" : "title", t, sizeof t);
             js_texto(p2, pf, serie ? "first_air_date" : "release_date",
                      dt, sizeof dt);
@@ -1353,6 +1358,7 @@ static void *buscar(void *arg) {
               // tem imdb ate o titulo ser aberto.
               snprintf(rel[nr].imdb, sizeof rel[nr].imdb, "tmdb:%ld", tid);
               snprintf(rel[nr].poster, sizeof rel[nr].poster, "%s", pp);
+              snprintf(rel[nr].fundo, sizeof rel[nr].fundo, "%s", bp);
               nr++;
             }
             p2 = js_prox(pf);
@@ -1584,7 +1590,7 @@ static void relacionadosEPublicar(const char *id, int serie, int temTrakt) {
            tipo, id, EX_REL_MAX);
   corpo = rede_baixar_com(url, 15, cab);
   if (corpo) {
-    struct { char t[120], a[8], i[16], po[200]; } achado[EX_REL_MAX];
+    struct { char t[120], a[8], i[16], po[200], fu[200]; } achado[EX_REL_MAX];
     int n = 0;
     // p+1 e nao js_prox: js_prox recebe o FIM do elemento anterior, e aqui
     // ainda nao ha anterior. Com js_prox o primeiro item era pulado e, em
@@ -1628,7 +1634,21 @@ static void relacionadosEPublicar(const char *id, int serie, int temTrakt) {
               if (t > 5 && !strcmp(achado[n].po + t - 5, ".webp"))
                 achado[n].po[t - 5] = 0; }
           }
-        } }
+        }
+        achado[n].fu[0] = 0;
+        { const char *vf = (img && img < f) ? js_array(img, f, "fanart") : NULL;
+          if (vf && *vf == '"') {
+            const char *e = strchr(vf + 1, '"');
+            size_t k = e ? (size_t)(e - vf - 1) : 0;
+            if (k > 0 && k + 9 < sizeof achado[n].fu) {
+              size_t t;
+              memcpy(achado[n].fu, "https://", 8);
+              memcpy(achado[n].fu + 8, vf + 1, k);
+              achado[n].fu[8 + k] = 0;
+              t = strlen(achado[n].fu);
+              if (t > 5 && !strcmp(achado[n].fu + t - 5, ".webp")) achado[n].fu[t - 5] = 0;
+            }
+          } } }
       ano = js_num(p, f, "year", 0.0);
       if (ano > 1800.0) snprintf(achado[n].a, sizeof achado[n].a, "%d", (int)ano);
       else achado[n].a[0] = 0;
@@ -1644,6 +1664,7 @@ static void relacionadosEPublicar(const char *id, int serie, int temTrakt) {
         snprintf(rel[k].ano, sizeof rel[k].ano, "%s", achado[k].a);
         snprintf(rel[k].imdb, sizeof rel[k].imdb, "%s", achado[k].i);
         snprintf(rel[k].poster, sizeof rel[k].poster, "%s", achado[k].po);
+        snprintf(rel[k].fundo, sizeof rel[k].fundo, "%s", achado[k].fu);
       }
       nRel = n;
     }
@@ -2398,6 +2419,9 @@ const char *extras_relacionado_imdb(int i) {
 }
 const char *extras_relacionado_poster(int i) {
   return (i >= 0 && i < nRel) ? rel[i].poster : "";
+}
+const char *extras_relacionado_fundo(int i) {
+  return (i >= 0 && i < nRel) ? rel[i].fundo : "";
 }
 
 int extras_ep_visto(int temporada, int episodio) {

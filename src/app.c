@@ -5640,6 +5640,9 @@ void app_atualizar(float dt, Uint32 agora) {
       // só para alcançar a navegação principal.
       if ((saiuPorEsquerda || saiuPorCima) && sidebar_permitida()) {
         menu_abrir();
+        if (tela == TELA_BUSCA) busca_cancelar_sair();
+        else if (tela == TELA_BIBLIOTECA) biblioteca_cancelar_sair();
+        else if (tela == TELA_AJUSTES) ajustes_cancelar_sair();
       } else if (tela == TELA_SOCIAL && socialDoPerfil) {
         trocarTela(TELA_PERFIL);
         menu_definir_destino(MENU_PERFIL);

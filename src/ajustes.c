@@ -6891,6 +6891,7 @@ void ajustes_encerrar(void) {
   pediuRelogio = 0; faRetornarFolha = 0; pfSaida(); uxCancelar(); uxRetornarOp = -1; guiaFechar(); ajlog_vazar_tudo();
 }
 int ajustes_quer_sair(void) { return sair; }
+void ajustes_cancelar_sair(void) { sair = 0; sairArmado = 0; }
 int ajustes_pediu_relogio(void) { int v = pediuRelogio; pediuRelogio = 0; return v; }
 
 // Valor das linhas so de leitura. O espaco em disco NAO e um numero inventado:

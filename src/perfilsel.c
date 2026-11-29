@@ -1493,9 +1493,13 @@ static void nfPerfilDesenhar(Uint32 agora) {
     return;
   }
   y0 = 330.0f;
-  alvo = 0.0f;
-  if (y0 + foco * passo + 200.0f > 1080.0f - 40.0f) alvo = (y0 + foco * passo + 200.0f) - (1080.0f - 40.0f);
-  gfx_recorte(0.0f, 310.0f, 1920.0f, 770.0f);
+  {
+    int k = 4, primeiro = foco > k - 1 ? foco - (k - 1) : 0;
+    if (primeiro > m - k) primeiro = m - k;
+    if (primeiro < 0) primeiro = 0;
+    alvo = primeiro * passo;
+  }
+  gfx_recorte(0.0f, 320.0f, 1920.0f, 760.0f);
   if (nfPsLista < 0.0f) nfPsLista = alvo;
   nfPsLista = ajustes_animacoes_reduzidas() ? alvo : anim_mola(nfPsLista, alvo, dt, 12.0f);
   for (i = 0; i < m; i++) {

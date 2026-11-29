@@ -63,6 +63,11 @@ static void nfdLayout(void) {
     r = ORD[o];
     topoSec[r] = conteudoSec[r] = y;
     if (!secaoPresente(r)) continue;
+    if (r == SEC_TEMPORADAS) {
+      conteudoSec[r] = y + ANC(NV_DETP_TEMP_Y) - ANC(NV_DETP_G_TEMP);
+      y = conteudoSec[r] + NV_DETP_TEMP_H + 32.0f;
+      continue;
+    }
     cab = cabecalhoDe(r);
     if (cab) {
       conteudoSec[r] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
@@ -402,7 +407,7 @@ static void nfdHero(float a, float desloc) {
     if (primeiro < 0) primeiro = 0;
     alvo = primeiro * passo;
     if (nfdRolIdx != idx) { nfdRolagem = alvo; nfdRolIdx = idx; }
-    nfdRolagem = ajustes_animacoes_reduzidas() ? alvo : anim_mola(nfdRolagem, alvo, dt, 14.0f);
+    nfdRolagem = alvo;
     if (fabsf(nfdRolagem - alvo) < 0.5f) nfdRolagem = alvo;
     gfx_recorte(NFD_X - 8.0f, yBase < 0.0f ? 0.0f : yBase, NFD_ACOES_W + 16.0f, NFD_JANELA);
     for (i = 0; i < n; i++) {
@@ -418,4 +423,119 @@ static void nfdHero(float a, float desloc) {
     gfx_sem_recorte();
   }
   gfx_escala_sair(ant);
+}
+
+static void nfdMoldura(GfxRect p, float a) {
+  float e = 4.0f;
+  if (a <= 0.01f) return;
+  gfx_cor((GfxRect){ p.x, p.y, p.w, e }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+  gfx_cor((GfxRect){ p.x, p.y + p.h - e, p.w, e }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+  gfx_cor((GfxRect){ p.x, p.y + e, e, p.h - 2.0f * e }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+  gfx_cor((GfxRect){ p.x + p.w - e, p.y + e, e, p.h - 2.0f * e }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+}
+
+static void nfdArteCapa(GfxRect r, const char *arte, GLuint t, float a) {
+  if (t) {
+    gfx_tex_aspect_atual = tex_aspecto(arte);
+    gfx_rect(r, t, GFX_CARD, 1.0f, 0, 0, 0.0f, 0, 0, 0, a);
+    gfx_tex_aspect_atual = 0.0f;
+  } else if (arte && arte[0] && !tex_falhou(arte)) gfx_esqueleto(r, 0.0f, 0.133f, 0.133f, 0.133f, a);
+  else gfx_cor(r, 0.0f, 0.133f, 0.133f, 0.133f, a);
+}
+
+static void nfdEpisodio(GfxRect r, int c, float f, float a) {
+  const CatEp *ep = cat_episodio(idx, epAbsoluto(c));
+  const CatItem *serie = cat_item(idx);
+  GfxRect th = { r.x, r.y, r.w, NFD_EP_TH };
+  const char *arte = (ep && ep->thumb[0]) ? ep->thumb : (serie && serie->backdrop[0] ? serie->backdrop : NULL);
+  GLuint t = arte ? tex_obter_larg(arte, th.w) : 0;
+  float ft = anim_clamp(f, 0.0f, 1.0f), y0, x, my;
+  int watched, num, nota = 0, st, ei, i;
+  char buf[64], fallback[48], dur[32] = "";
+  const char *nome;
+  if (!t && ep && ep->thumb[0] && arte == ep->thumb && tex_falhou(arte) && serie && serie->backdrop[0]) {
+    GLuint t3 = tex_obter_larg(serie->backdrop, th.w);
+    if (t3) { arte = serie->backdrop; t = t3; }
+  }
+  watched = ep && serie && serie->imdb[0] && vistoep_estado(serie->imdb, ep->temporada, ep->episodio) == 1;
+  if (t && ajustes_desfocar_nao_assistidos() && !watched) {
+    GLuint tb = gfx_desfocado(t, arte);
+    t = tb;
+  }
+  nfdArteCapa(th, arte, t, a);
+  if (serie && ep && !watched && serie->temporada == ep->temporada && serie->episodio == ep->episodio &&
+      serie->progresso > 0 && serie->progresso < 100) {
+    GfxRect tr = { th.x, th.y + th.h - 6.0f, th.w, 6.0f };
+    gfx_cor(tr, 0.0f, 0.35f, 0.35f, 0.37f, a);
+    tr.w *= serie->progresso / 100.0f;
+    gfx_cor(tr, 0.0f, NFD_VERM_R, NFD_VERM_G, NFD_VERM_B, a);
+  }
+  if (watched) desenhaAssistidoEpisodio(th, a);
+  nfdMoldura(th, ft * a);
+  num = ep ? ep->episodio : c + 1;
+  y0 = th.y + th.h + 20.0f;
+  snprintf(buf, sizeof buf, i18n("EPISÓDIO %d"), num);
+  { TxtLinha l = txt_linha(TXT_CAPTION2, buf, 164, 169, 176, 255);
+    txt_desenhar_alpha(l, r.x, y0, a); }
+  snprintf(fallback, sizeof fallback, i18n("Episódio %d"), num);
+  nome = (ep && ep->nome[0]) ? ep->nome : fallback;
+  txt_bloco_corta(TXT_NF_AJ_GRP, nome, 255, 255, 255, r.x, y0 + 30.0f, r.w, 34.0f, a * (0.88f + 0.12f * ft), 2);
+  my = y0 + 30.0f + 68.0f + 10.0f;
+  x = r.x;
+  if (ep && ep->duracao[0]) desc_duracao_txt(ep->duracao, dur, sizeof dur);
+  if (dur[0]) {
+    TxtLinha l = txt_linha(TXT_CAPTION, dur, 220, 222, 228, 255);
+    txt_desenhar_alpha(l, x, my + (30.0f - l.h) * 0.5f, a);
+    x += l.w + 20.0f;
+  }
+  if (ep) for (st = 0; st < extras_n_temporadas(); st++) {
+    if (extras_temporada_numero(st) != ep->temporada) continue;
+    for (ei = 0; ei < extras_n_eps(st); ei++)
+      if (extras_ep_numero(st, ei) == ep->episodio) { nota = extras_ep_nota(st, ei); break; }
+    break;
+  }
+  { const int fontes[] = { EX_IMDB, EX_TRAKT, EX_TMDB };
+    const int notas[] = { ep ? ep->notaImdb : 0, nota, ep ? ep->nota : 0 };
+    for (i = 0; i < 3; i++)
+      if (notas[i] > 0 && ajustes_nota_episodio(fontes[i]) && x < r.x + r.w - 90.0f)
+        x += desenhaNotaEpisodio(x, my, fontes[i], notas[i], a) + 8.0f; }
+  if (ep && ep->data[0]) {
+    const char *d = ep->data;
+    TxtLinha l;
+    if (!ajustes_data_completa() && strlen(d) >= 4) d += strlen(d) - 4;
+    if (x > r.x) x += 12.0f;
+    l = txt_linha_corta(TXT_CAPTION, d, 170, 174, 182, 255, fmaxf(0.0f, r.x + r.w - x));
+    txt_desenhar_alpha(l, x, my + (30.0f - l.h) * 0.5f, a);
+  }
+  if (epNaoExibido(ep)) {
+    TxtLinha l = txt_linha_corta(TXT_CAPTION2, i18n("NÃO EXIBIDO"), 245, 199, 77, 255, r.w);
+    txt_desenhar_alpha(l, r.x + r.w - l.w, y0, a);
+  }
+}
+
+static void nfdRelacionados(float x, float y, float a, int primeiro, int limite) {
+  int n = extras_n_relacionados(), i;
+  int naLista = relNaLista();
+  int foc = relIndice();
+  for (i = primeiro; i < n && i < limite && i < EX_REL_MAX; i++) {
+    float cx = x + (i - primeiro) * (REL_CARD_W + REL_CARD_GAP);
+    GfxRect r = { cx, y, REL_CARD_W, REL_CARD_H };
+    int aceso = naLista && i == foc;
+    const char *fu = extras_relacionado_fundo(i);
+    const char *po = posterprov_card(extras_relacionado_imdb(i), 0, ehSerie() ? "series" : "movie",
+                                     extras_relacionado_poster(i));
+    const char *arte = fu[0] ? fu : po;
+    const char *ano = extras_relacionado_ano(i);
+    GLuint t = arte[0] ? tex_obter_larg(arte, REL_CARD_W) : 0;
+    float fRel = (aceso && i < N_ITENS) ? animFoco[SEC_RELACIONADOS][i] : 0.0f;
+    if (aceso) { relFocoRect = r; snprintf(relFocoArte, sizeof relFocoArte, "%s", arte); }
+    nfdArteCapa(r, arte, t, a);
+    nfdMoldura(r, anim_clamp(fRel, 0.0f, 1.0f) * a);
+    { TxtLinha lt = txt_linha_corta(TXT_NF_AJ_VAL, extras_relacionado_titulo(i), 255, 255, 255, 255, REL_CARD_W);
+      txt_desenhar_alpha(lt, cx, y + REL_CARD_H + 16.0f, a * (aceso ? 1.0f : 0.88f));
+      if (ano[0]) {
+        TxtLinha la = txt_linha(TXT_CAPTION, ano, 170, 174, 182, 255);
+        txt_desenhar_alpha(la, cx, y + REL_CARD_H + 16.0f + 44.0f, a);
+      } }
+  }
 }

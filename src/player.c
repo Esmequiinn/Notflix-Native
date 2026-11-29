@@ -111,6 +111,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 #include "credfonte.h"
 #include "credaprende.h"
 #include "seekr.h"
+#include "estatvivoui.h"
 #include "visto.h"     /* fim de episodio/filme para Simkl e conta */
 #include "vistoep.h"   /* o check de "assistido" na lista de episodios (issue #100) */
 #include "pausao.h"
@@ -234,7 +235,8 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 // IDs estaveis: a ordem visual e de navegacao vem de transporteAcoes.
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
-       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE, PLR_NBTNS };
+       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE, PLR_INFO, PLR_NBTNS };
+static int nfPl(void);
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -3367,6 +3369,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_FONTES, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
+  if (nfPl()) a[n++] = (PlrAcao){PLR_INFO, 1};
   return n;
 }
 static int transporteHabilitado(int id) {
@@ -4226,6 +4229,7 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_AUDIO: pedFaixas = 1; break;
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
+    case PLR_INFO: estatvivo_abrir(); break;
     case PLR_EPISODIOS:
       if (ehCanal()) pedGuia = 1;
       else if (epE > 0) episodios_abrir(idxAtual(), epT, epE);
@@ -6696,7 +6700,20 @@ void player_desenhar(Uint32 agora) {
   // posicao do modo entre os disponiveis, para saber quantas vezes apertar.
   // Desenhado ANTES do corte por `a`: a tecla de proporcao funciona com os
   // controles escondidos, e o aviso e a unica confirmacao da troca.
-  if (toastAte > agora) {
+  if (toastAte > agora && nfPl()) {
+    if (!toastTexto[0]) {
+      int m, n = 0, k = 0;
+      for (m = 0; m < PLR_ASP_N; m++) if (modoDisponivel(m)) { if (m == aspecto) k = n; n++; }
+      nfAvisoImagem(i18n(player_aspecto_rotulo(aspecto)), n, k, toastAte - agora);
+    } else if (durFonteAcaoAte == toastAte) {
+      PlrIlhaPedido pd;
+      memset(&pd, 0, sizeof pd);
+      pd.aberta = 1; pd.semFim = 1;
+      pd.texto = toastTexto; pd.icone = toastIcone[0] ? toastIcone : "aj_info"; pd.corIcone = toastCor;
+      pd.w = 1000; pd.h = 88; pd.corpo = corpoDurFonte; pd.video = 1;
+      plrilha_pedir(&pd);
+    }
+  } else if (toastAte > agora) {
     PlrIlhaPedido pd;
     memset(&pd, 0, sizeof pd);
     pd.aberta = 1; pd.semFim = 1;

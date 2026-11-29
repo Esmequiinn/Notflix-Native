@@ -129,26 +129,31 @@ static void nfaNav(int sec, float dt, float a) {
 }
 
 
+static void nfaChipTexto(int t, char *b, size_t n) {
+  char d[96];
+  b[0] = d[0] = 0;
+  if (t == AJ2_T_RESOLVER) snprintf(b, n, "%s", i18n("Resolver um problema"));
+  else if (t == AJ2_T_TOUR) snprintf(b, n, "%s", i18n("O que o Nuvio faz?"));
+  else aj2TopoTexto(t, b, n, d, sizeof d);
+  (void)d;
+}
+
 static float nfaChips(float y0, float a) {
-  float x = NFA_X, y = y0;
+  float x = NFA_X, y = y0, cromo = 24.0f + 30.0f + 12.0f + 28.0f;
   int k, n = 0;
+  char b[200];
   for (k = 0; k < NFA_NCHIP; k++) {
     int t = NFA_CHIPS[k], foco = uxTopo == t;
-    char b[200], d[96];
     float c = foco ? 0.0f : 1.0f;
     TxtLinha l;
     GfxRect r;
     if (!aj2TopoVisivel(t)) continue;
-    b[0] = d[0] = 0;
-    if (t == AJ2_T_RESOLVER) snprintf(b, sizeof b, "%s", i18n("Resolver um problema"));
-    else if (t == AJ2_T_TOUR) snprintf(b, sizeof b, "%s", i18n("O que o Nuvio faz?"));
-    else aj2TopoTexto(t, b, sizeof b, d, sizeof d);
-    if (d[0]) strncat(b, d, sizeof b - strlen(b) - 1);
-    l = txt_linha_corta(TXT_NF_AJ_SUB, b, 255, 255, 255, 255, 520.0f);
-    r = (GfxRect){ x, y, 24.0f + 30.0f + 12.0f + l.w + 28.0f, 56.0f };
-    if (n > 0 && r.x + r.w > NFA_DIR) { x = NFA_X; y += 56.0f + 16.0f; r.x = x; r.y = y; }
+    nfaChipTexto(t, b, sizeof b);
+    l = txt_linha_corta(TXT_NF_AJ_SUB, b, 255, 255, 255, 255, 460.0f);
+    r = (GfxRect){ x, y, cromo + l.w, 56.0f };
+    if (n > 0 && r.x + r.w > NFA_DIR) { x = NFA_X; y += 56.0f + 14.0f; r.x = x; r.y = y; }
     n++;
-    x = r.x + r.w + 16.0f;
+    x = r.x + r.w + 14.0f;
     if (a <= 0.0f) continue;
     if (foco) gfx_cor(r, 8.0f / r.h, 1.0f, 1.0f, 1.0f, a);
     else gfx_cor(r, 8.0f / r.h, 38 / 255.0f, 38 / 255.0f, 44 / 255.0f, a);

@@ -39,7 +39,7 @@ static int nfTopoAcoes(int *v) {
 }
 
 static int nfPilulas(int *v) {
-  static const int ORDEM[] = { PLR_CC, PLR_AUDIO, PLR_FONTES, PLR_EPISODIOS, PLR_NESTE, PLR_ASPECTO };
+  static const int ORDEM[] = { PLR_CC, PLR_AUDIO, PLR_FONTES, PLR_EPISODIOS, PLR_NESTE, PLR_ASPECTO, PLR_INFO };
   int n = 0, i;
   for (i = 0; i < (int)(sizeof ORDEM / sizeof ORDEM[0]); i++)
     if (nfTemAcao(ORDEM[i]) > 0) v[n++] = ORDEM[i];
@@ -54,6 +54,7 @@ static const char *nfRotulo(int id) {
     case PLR_EPISODIOS: return epE > 0 ? nfPlT("Episódios", "Episodios", "Episodes") : nfPlT("Semelhantes", "Similares", "More like this");
     case PLR_NESTE: return nfPlT("Neste episódio", "En este episodio", "In this episode");
     case PLR_ASPECTO: return nfPlT("Tela", "Pantalla", "Screen");
+    case PLR_INFO: return nfPlT("Informações", "Información", "Info");
     case PLR_REINICIAR: return nfPlT("Do começo", "Desde el inicio", "Start over");
     case PLR_PROXIMO: return nfPlT("Próximo episódio", "Siguiente episodio", "Next episode");
     case NFP_VOLTAR: return nfPlT("Voltar", "Atrás", "Back");
@@ -120,6 +121,28 @@ static int nfTecla(SDL_Keycode k, int rep) {
   if (k == SDLK_UP) { nfPilulaMem = pos; botao = PLR_PLAY; acordar(); return 1; }
   if (k == SDLK_DOWN) { nfPilulaMem = pos; esconderControles(); return 1; }
   return 0;
+}
+
+static void nfAvisoImagem(const char *texto, int n, int k, Uint32 resta) {
+  float ant = gfx_escala(), a = resta < 250u ? resta / 250.0f : 1.0f, w, x, y = 48.0f, h = 76.0f;
+  TxtLinha l = txt_linha(TXT_NF_AJ_LIN, texto, 255, 255, 255, 255);
+  float pontosW = n > 1 ? n * 12.0f + (n - 1) * 10.0f : 0.0f;
+  int i;
+  gfx_escala_sair(1.0f);
+  w = 32.0f + 36.0f + 18.0f + l.w + (pontosW > 0.0f ? 28.0f + pontosW : 0.0f) + 36.0f;
+  x = (1920.0f - w) * 0.5f;
+  gfx_cor((GfxRect){ x, y, w, h }, 0.0f, 20 / 255.0f, 20 / 255.0f, 22 / 255.0f, 0.94f * a);
+  gfx_cor((GfxRect){ x, y, 6.0f, h }, 0.0f, NFP_VERM_R, NFP_VERM_G, NFP_VERM_B, a);
+  gfx_icone((GfxRect){ x + 32.0f, y + (h - 36.0f) * 0.5f, 36.0f, 36.0f }, "pl_ratio", 1.0f, 1.0f, 1.0f, a);
+  txt_desenhar_alpha(l, x + 32.0f + 36.0f + 18.0f, y + (h - l.h) * 0.5f, a);
+  if (pontosW > 0.0f) {
+    float px = x + 32.0f + 36.0f + 18.0f + l.w + 28.0f;
+    for (i = 0; i < n; i++) {
+      float c = i == k ? 1.0f : 0.4f;
+      gfx_cor((GfxRect){ px + i * 22.0f, y + (h - 12.0f) * 0.5f, 12.0f, 12.0f }, 0.0f, c, c, c, a);
+    }
+  }
+  gfx_escala_sair(ant);
 }
 
 static void nfSpinner(float cx, float cy, float d, Uint32 agora, float a) {

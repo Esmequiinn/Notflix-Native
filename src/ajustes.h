@@ -31,6 +31,7 @@ void ajustes_atualizar(float dt, Uint32 agora);
 void ajustes_fontes_atualizar(void);
 void ajustes_desenhar(Uint32 agora);
 int  ajustes_quer_sair(void);
+void ajustes_cancelar_sair(void);
 // 1 quando a linha "Addons" foi acionada. Lido e zerado na chamada.
 int  ajustes_pediu_addons(void);
 int  ajustes_pediu_dicascontrole(void); // Settings > About and help

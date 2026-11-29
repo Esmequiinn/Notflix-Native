@@ -46,6 +46,27 @@ int tpkteclas_evento(const char *nome, int apertou, SDL_Event *e) {
   for (i = 0; i < sizeof T / sizeof T[0]; i++)
     if (!strcmp(nome, T[i].n)) { k = T[i].k; break; }
   if (k == SDLK_UNKNOWN && nome[0] >= '0' && nome[0] <= '9' && !nome[1]) k = (SDL_Keycode)nome[0];
+  if (k == SDLK_UNKNOWN && nome[0] >= 'a' && nome[0] <= 'z' && !nome[1]) k = (SDL_Keycode)nome[0];
+  if (k == SDLK_UNKNOWN && nome[0] >= 'A' && nome[0] <= 'Z' && !nome[1]) k = (SDL_Keycode)(nome[0] + 32);
+  if (k == SDLK_UNKNOWN && !strcmp(nome, "space")) k = SDLK_SPACE;
+  if (k == SDLK_UNKNOWN && !strncmp(nome, "KP_", 3) && nome[3] >= '0' && nome[3] <= '9' && !nome[4]) k = (SDL_Keycode)nome[3];
+  if (k == SDLK_UNKNOWN) {
+    static const struct { const char *n; const char *t; } L[] = {
+      { "ntilde", "ñ" }, { "Ntilde", "ñ" }, { "aacute", "á" }, { "Aacute", "á" }, { "eacute", "é" },
+      { "Eacute", "é" }, { "iacute", "í" }, { "Iacute", "í" }, { "oacute", "ó" }, { "Oacute", "ó" },
+      { "uacute", "ú" }, { "Uacute", "ú" }, { "udiaeresis", "ü" }, { "Udiaeresis", "ü" },
+      { "ccedilla", "ç" }, { "Ccedilla", "ç" }, { "atilde", "ã" }, { "otilde", "õ" },
+      { "acircumflex", "â" }, { "ecircumflex", "ê" }, { "ocircumflex", "ô" },
+    };
+    for (i = 0; i < sizeof L / sizeof L[0]; i++)
+      if (!strcmp(nome, L[i].n)) {
+        if (!apertou) return 0;
+        SDL_zero(*e);
+        e->type = SDL_TEXTINPUT;
+        snprintf(e->text.text, sizeof e->text.text, "%s", L[i].t);
+        return 1;
+      }
+  }
   if (k == SDLK_UNKNOWN) {
     printf("[tecla] tpk sem mapa: %s\n", nome);
     fflush(stdout);

@@ -103,6 +103,7 @@ static Uint32 horaAte;
 static int prevVolta;
 
 void plrilha_pedir(const PlrIlhaPedido *p) {
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX && !p->modal && !p->centro && p->w <= 0.0f) return;
   if (p->centro && p->w > 0.0f && p->h > 0.0f) {
     copiar(&cen, p, cenT, cenD, cenI);
     temCen = 1;

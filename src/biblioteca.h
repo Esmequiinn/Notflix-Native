@@ -14,6 +14,7 @@ void biblioteca_evento(const SDL_Event *e);
 void biblioteca_atualizar(float dt, Uint32 agora);
 void biblioteca_desenhar(Uint32 agora);
 int  biblioteca_quer_sair(void);   // 1 quando o Back deve fechar a tela
+void biblioteca_cancelar_sair(void);
 int  biblioteca_pediu_relogio(void);
 void biblioteca_encerrar(void);
 // Headless navigation checks: actual row/column and selected action.

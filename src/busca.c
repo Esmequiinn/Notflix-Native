@@ -292,6 +292,7 @@ static int  kbTemLayout;                   // a tecla de layout aparece?
 static int  pagSim;                        // 1 = pagina de acentos e sinais (?!#)
 static int  KB_COLUNAS[BU_KB_MAX_FIL + 1] = { 6, 6, 6, 6, 6, 6, 3 };
 static float buResY(void) {
+  if (nfBu() && !buTelefone()) return buTopoEsq();
   if (buTecladoNativo()) return buTopoEsq() + BU_CAMPO_H + 44.0f;
   if (!buRetrato()) return ANC(64.0f);
   return BU_KB_Y + 2.0f * BU_KB_PAD + (kbFil + 1) * BU_TECLA_W
@@ -988,6 +989,7 @@ void busca_teste_layout_recentes(void) {
 }
 #endif
 int  busca_quer_sair(void) { return sair; }
+void busca_cancelar_sair(void) { sair = 0; campoFoco = 0; }
 int busca_pediu_relogio(void) { int v = pediuRelogio; pediuRelogio = 0; return v; }
 int busca_relogio_navegavel(void) { return !teclado_aberto() && st_estado() == ST_PARADO; }
 
@@ -1073,7 +1075,8 @@ static void busca_evento_(const SDL_Event *e) {
   // ă...) chega como SDL_TEXTINPUT. O ASCII fica com o SDL_KEYDOWN abaixo — o
   // mesmo caractere chega pelos dois, e entrar nos dois duplicaria a letra.
   if (e->type == SDL_TEXTINPUT) {
-    if (painel == 0 && (unsigned char)e->text.text[0] >= 0x80) {
+    if ((unsigned char)e->text.text[0] >= 0x80) {
+      painel = 0;
       campoAcrescentar(e->text.text);
       refiltrar();
     }
@@ -1123,6 +1126,9 @@ static void busca_evento_(const SDL_Event *e) {
     return;
   }
 
+  if (painel == 1 && !(e->key.keysym.mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI)) &&
+      e->key.keysym.scancode != NV_SCANCODE_BLUE &&
+      ((k >= SDLK_a && k <= SDLK_z) || (k >= SDLK_0 && k <= SDLK_9))) painel = 0;
   if (painel == 2) {
     // Letra do teclado FISICO com o foco nas pilulas: vai para o teclado da
     // tela e digita — o dono comecou uma busca nova, nao quer escolher pilula.
@@ -1280,6 +1286,7 @@ static void busca_evento_(const SDL_Event *e) {
 // Five columns at 100%; scaled text keeps enough stride for preserved artwork.
 static float buPasso(void) {
   float larg = BU_DIR - BU_RES_X;
+  if (nfBu() && !buTelefone()) return 264.0f + 24.0f;
   if (buTelefone()) {
     if (buTecladoNativo()) {
       int cols = buRetrato() ? 3 : (int)((larg + 22.0f) / 270.0f);
@@ -1297,6 +1304,7 @@ static float buPasso(void) {
   }
 }
 static float buCartazW(void) {
+  if (nfBu() && !buTelefone()) return 264.0f;
   if (gfx_escala_txt() != 1.0f) {
     if (!buTelefone()) return BU_CARTAZ_W;
     float old = gfx_escala();
@@ -1317,6 +1325,7 @@ static float buCartazW(void) {
 // largura do nome vem do texto rasterizado) e lidos pela rolagem.
 static float pessX[BU_MAX_PESS], pessW[BU_MAX_PESS];
 static float filKickH(int r) {
+  if (nfBu() && !buTelefone()) return 58.0f;
   if (buTelefone()) {
     int origem = !fil[r].melhor && fil[r].origem && fil[r].origem[0];
     if (origem && (buRetrato() || BU_DIR - BU_RES_X < 760.0f))
@@ -1661,8 +1670,8 @@ static void desenhaCampoNf(Uint32 agora) {
                                  108, 108, 116, 255, maxW);
     txt_desenhar(l, tx, c.y + (c.h - l.h) * 0.5f);
   }
-  if (painel == 0 && (agora / 500) % 2 == 0)
-    gfx_cor((GfxRect){ nConsulta ? tx : tx - 6.0f, c.y + (c.h - 40.0f) * 0.5f, 3.0f, 40.0f }, 0.5f, 1, 1, 1, 0.9f);
+  (void)agora;
+  (void)tx;
 }
 
 static void desenhaCampo(Uint32 agora) {
@@ -1801,7 +1810,61 @@ static void desenhaVazio(void) {
 
 // Buscas recentes: chips de 56 (o .chip do mockup), em linhas que quebram na
 // borda; foco = pilula no acento; o filete enche enquanto o OK segura.
+static void buMolduraNf(GfxRect p, float a) {
+  float e = 4.0f, c = 244 / 255.0f;
+  gfx_cor((GfxRect){ p.x, p.y, p.w, e }, 0.0f, c, c, c, a);
+  gfx_cor((GfxRect){ p.x, p.y + p.h - e, p.w, e }, 0.0f, c, c, c, a);
+  gfx_cor((GfxRect){ p.x, p.y + e, e, p.h - 2.0f * e }, 0.0f, c, c, c, a);
+  gfx_cor((GfxRect){ p.x + p.w - e, p.y + e, e, p.h - 2.0f * e }, 0.0f, c, c, c, a);
+}
+
+#define BU_NFR_W   720.0f
+#define BU_NFR_H   72.0f
+#define BU_NFR_GAP 12.0f
+static void desenhaRecentesNf(Uint32 agora, float dy) {
+  int n = buscasrec_n(), i;
+  float y0 = BU_RES_Y + dy, y;
+  TxtLinha t = txt_linha(TXT_NF_ROW, i18n("Buscas recentes"), 244, 244, 245, 255);
+  txt_desenhar(t, BU_RES_X, y0 + (56.0f - t.h) * 0.5f);
+  nRecLayout = 0;
+  {
+    int foco = painel == 2 && focoRec == n;
+    TxtLinha l = txt_linha(TXT_NF_AJ_SUB, i18n("Limpar"), 255, 255, 255, 255);
+    GfxRect r = { BU_RES_X + BU_NFR_W - l.w - 48.0f, y0, l.w + 48.0f, 56.0f };
+    if (n < BU_REC_ITENS) { recRect[n] = r; recLin[n] = 0; }
+    if (foco) gfx_cor(r, 8.0f / r.h, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, 1.0f);
+    else gfx_anel(r, 8.0f / r.h, 2.0f, 58 / 255.0f, 58 / 255.0f, 66 / 255.0f, 1.0f);
+    txt_desenhar_tom(l, r.x + 24.0f, r.y + (r.h - l.h) * 0.5f, foco ? 0.043f : 1.0f, foco ? 0.043f : 1.0f, foco ? 0.051f : 1.0f, 1.0f);
+  }
+  y = y0 + 56.0f + 20.0f;
+  for (i = 0; i < n && i < BU_REC_ITENS - 1; i++) {
+    int foco = painel == 2 && focoRec == i;
+    GfxRect r = { BU_RES_X, y, BU_NFR_W, BU_NFR_H };
+    TxtLinha l = txt_linha_corta(TXT_NF_AJ_SUB, buscasrec_termo(i), 255, 255, 255, 255, r.w - 96.0f);
+    recRect[i] = r;
+    recLin[i] = i + 1;
+    if (foco) gfx_cor(r, 8.0f / r.h, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, 1.0f);
+    else gfx_anel(r, 8.0f / r.h, 2.0f, 58 / 255.0f, 58 / 255.0f, 66 / 255.0f, 1.0f);
+    gfx_icone((GfxRect){ r.x + 24.0f, r.y + (r.h - 28.0f) * 0.5f, 28.0f, 28.0f }, "aj_rotate-ccw-clock",
+              foco ? 0.043f : 0.77f, foco ? 0.043f : 0.77f, foco ? 0.051f : 0.80f, 1.0f);
+    txt_desenhar_tom(l, r.x + 24.0f + 28.0f + 18.0f, r.y + (r.h - l.h) * 0.5f, foco ? 0.043f : 1.0f, foco ? 0.043f : 1.0f, foco ? 0.051f : 1.0f, 1.0f);
+    if (foco && okPress && !okLongo) {
+      float p = anim_clamp((agora - okDesde) / (float)NV_HOLD_MS, 0.0f, 1.0f);
+      GfxRect barra = { r.x, r.y + r.h - 4.0f, r.w * p, 4.0f };
+      if (barra.w > 1.0f) gfx_cor(barra, 0.0f, 229 / 255.0f, 9 / 255.0f, 20 / 255.0f, 1.0f);
+    }
+    y += BU_NFR_H + BU_NFR_GAP;
+  }
+  nRecLayout = (n < BU_REC_ITENS - 1 ? n : BU_REC_ITENS - 1) + 1;
+  {
+    TxtLinha d = txt_linha(TXT_NF_AJ_SUB, i18n("OK   Buscar de novo      Segure OK   Remover"), 140, 140, 150, 255);
+    txt_desenhar(d, BU_RES_X, y + 4.0f);
+    sugDesloc = (y - dy) + 4.0f + d.h + 44.0f - BU_RES_Y;
+  }
+}
+
 static void desenhaRecentes(Uint32 agora, float dy) {
+  if (nfBu() && !buTelefone()) { desenhaRecentesNf(agora, dy); return; }
   int n = buscasrec_n(), i, lin = 0;
   float x = BU_RES_X, y = BU_REC_Y + dy, maxW = BU_DIR - BU_RES_X;
   const char *limpar = i18n("Limpar");
@@ -1954,8 +2017,8 @@ static void desenhaResultados(Uint32 agora) {
         GfxRect art = { BU_RES_X, cy, 560.0f, 315.0f };
         float raio = 4.0f / art.h, tx = art.x + art.w + 36.0f, tw = BU_DIR - tx, ty = art.y + 24.0f;
         buAlvoResultado(art, ponteiroResultado, r, 0);
-        if (f > 0.01f) gfx_cor((GfxRect){ art.x - 5.0f, art.y - 5.0f, art.w + 10.0f, art.h + 10.0f }, 0.0f, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
         buArte(art, posterprov_card_formato(ci->origem, ci->imdb, ci->tmdb, ci->tipo, url, ci->backdrop[0] != 0), 0.0f, 1.0f);
+        if (f > 0.01f) buMolduraNf(art, f);
         (void)raio;
         { TxtLinha nome = txt_linha_corta(TXT_NF_CARD_TIT, ci->titulo, 244, 244, 245, 255, tw);
           txt_desenhar(nome, tx, ty);
@@ -2054,8 +2117,8 @@ static void desenhaResultados(Uint32 agora) {
                           + (1.0f - entra) * NV_ENTRA_DY, cw * esc, ch * esc };
           float raio = (nfBu() ? 0.0f : 14.0f) / p.h;
           gfx_opacidade_grupo = grupo * entra;
-          if (nfBu() && f > 0.01f)
-            gfx_cor((GfxRect){ p.x - 5.0f, p.y - 5.0f, p.w + 10.0f, p.h + 10.0f }, 0.0f, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
+          if (nfBu()) p.y = cy;
+          if (nfBu()) {}
           else if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);
@@ -2076,6 +2139,7 @@ static void desenhaResultados(Uint32 agora) {
               gfx_esqueleto(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f);
             else
               gfx_cor(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f); }
+          if (nfBu() && f > 0.01f) buMolduraNf(p, f);
           if (!nfBu()) { TxtLinha tn = txt_linha_corta(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_GENERO,
                                          ci->titulo, BU_TX, cw);
             txt_desenhar_alpha(tn, p.x, p.y + p.h + 10.0f, anim_mistura(0.62f, 1.0f, f)); }

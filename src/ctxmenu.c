@@ -1975,6 +1975,39 @@ static int cartaoDaHome(void) {
   ESCALA_REAL_FIM();
   return ok;
 }
+static void ctxNotflix(const CatItem *ci, const char *mensagem, float a) {
+  float ant = gfx_escala(), w = 720.0f, pad = 48.0f, bh = 72.0f, gap = 16.0f, h, x, y, yy;
+  const char *sub = mensagem ? i18n(mensagem)
+                  : ajustes_idioma() == IDIOMA_PT ? "Escolha o que fazer com este título."
+                  : ajustes_idioma() == IDIOMA_ES ? "Elige qué quieres hacer con este título."
+                  : "Choose what you want to do with this title.";
+  float hs;
+  int i;
+  gfx_escala_sair(1.0f);
+  gfx_cor((GfxRect){ 0, 0, 1920.0f, 1080.0f }, 0.0f, 0, 0, 0, 0.84f * a);
+  hs = txt_bloco_corta(TXT_NF_AJ_SUB, sub, 179, 179, 179, 0, 0, w - 2.0f * pad, 40.0f, 0.0f, 2);
+  h = pad + 48.0f + 8.0f + hs + 32.0f + nOps * bh + (nOps > 0 ? (nOps - 1) * gap : 0.0f) + pad;
+  if (h > 1040.0f) { bh = 60.0f; gap = 10.0f; h = pad + 48.0f + 8.0f + hs + 32.0f + nOps * bh + (nOps - 1) * gap + pad; }
+  x = (1920.0f - w) * 0.5f;
+  y = (1080.0f - h) * 0.5f;
+  gfx_cor((GfxRect){ x, y, w, h }, 32.0f / h, 26 / 255.0f, 26 / 255.0f, 26 / 255.0f, a);
+  gfx_anel((GfxRect){ x, y, w, h }, 32.0f / h, 2.0f, 1.0f, 1.0f, 1.0f, 0.06f * a);
+  { TxtLinha t = txt_linha_corta(TXT_NF_CARD_TIT, ci->titulo, 255, 255, 255, 255, w - 2.0f * pad);
+    txt_desenhar_alpha(t, x + pad, y + pad + (48.0f - t.h) * 0.5f, a); }
+  txt_bloco_corta(TXT_NF_AJ_SUB, sub, 179, 179, 179, x + pad, y + pad + 56.0f, w - 2.0f * pad, 40.0f, a, 2);
+  yy = y + pad + 56.0f + hs + 32.0f;
+  for (i = 0; i < nOps; i++) {
+    GfxRect r = { x + pad, yy, w - 2.0f * pad, bh };
+    float f = anim_clamp(focoAnim[i], 0.0f, 1.0f), c = 1.0f - f * (1.0f - 18 / 255.0f);
+    float bg = 36 / 255.0f + f * (1.0f - 36 / 255.0f);
+    TxtLinha l = txt_linha_corta(TXT_NF_AJ_SUB, ops[i].rot, 255, 255, 255, 255, r.w - 64.0f);
+    gfx_cor(r, 0.5f, bg, bg, bg, a);
+    txt_desenhar_tom(l, r.x + 32.0f, r.y + (r.h - l.h) * 0.5f, c, c, c, a);
+    yy += bh + gap;
+  }
+  gfx_escala_sair(ant);
+}
+
 static void ctx_desenharCorpo_(Uint32 agora) {
   const CatItem *ci;
   const char *mensagem = NULL;
@@ -2029,6 +2062,7 @@ static void ctx_desenharCorpo_(Uint32 agora) {
     mensagem = "Não foi possível atualizar. Tente novamente.";
   if (estadoOperacao == CTX_CONFIRMADA && operacao == CTX_OP_LISTA && avisoOp)
     mensagem = avisoOp;
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) { ctxNotflix(ci, mensagem, a); return; }
 
   // O poster acompanha o cartao na home (a mola de foco ainda pode estar
   // andando quando o menu abre): o retangulo e o deste quadro.

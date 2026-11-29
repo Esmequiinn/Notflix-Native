@@ -68,7 +68,7 @@ static float vtCardAltura(void);
 #define VT_GAP_X    (vtTelefone() ? 16.0f : 28.0f / gfx_escala_txt())
 #define VT_GAP_Y    (20.0f + 40.0f)       // gap + a linha de titulo sob o cartaz
 // GRADE na TV: sem o nome sob o cartaz (o painel ja diz tudo), so o vao.
-#define VT_GRADE_GAP_Y (vtTelefone() ? VT_GAP_Y : 44.0f)
+#define VT_GRADE_GAP_Y (vtTelefone() ? VT_GAP_Y : vtNf() ? 100.0f : 44.0f)
 #define VT_TOPO    (collection ? 332.0f : 244.0f)
 // LARGURA UTIL DA GRADE: as 5 colunas de sempre (5 x 248 + 4 x 16). Toda
 // exibicao cabe nela, e o painel de detalhe a direita nunca e invadido.
@@ -118,7 +118,8 @@ static int vtTimelineRetrato(void) { return timeline && vtTelefone() && NV_TELA_
 static float vtInicio(void) {
   return vtTelefone() ? 48.0f + ajustes_rail_largura_fixa() / vtEscala() : ajustes_conteudo_x();
 }
-static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : VT_PAN_X - VT_PAN_VAO; }
+static int vtNf(void);
+static float vtFim(void) { return vtTelefone() ? NV_TELA_W - 48.0f : vtNf() ? NV_TELA_W - 96.0f : VT_PAN_X - VT_PAN_VAO; }
 static float vtCabecalhoLargura(float x, float original) {
   if (!vtTelefone()) return original;
   float fim = NV_TELA_W - 48.0f;
@@ -147,6 +148,10 @@ static float vtLarguraUtil(void) {
 }
 static int vtColunas(void) {
   if (timeline) return 1;
+  if (vtNf()) {
+    int n = (int)((vtFim() - vtInicio() + VT_GAP_X) / (VT_CARD_BASE_W + VT_GAP_X) + 0.001f);
+    return n < 1 ? 1 : n > 7 ? 7 : n;
+  }
   if (vtTelefone()) {
     if (NV_TELA_H > NV_TELA_W) return 3;
     int n = (int)((vtFim() - vtInicio() + VT_GAP_X) / (VT_CARD_BASE_W + VT_GAP_X));
@@ -3298,9 +3303,43 @@ static const char *arteDeitada(const CatItem *it) {
 
 // O CARTAZ DA GRADE (Grade e Decadas): arte 2:3, titulo embaixo, e na Grade de
 // um ranking o numero pequeno contornado de sempre.
+static int vtNf(void) {
+  return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX && !vtTelefone() && lay == VT_LAY_GRADE;
+}
+static void cartazGradeNf(int i, const CatItem *it, float cx, float cy, float w, float h,
+                          float ac, Uint32 agora, int sel) {
+  GfxRect r = { cx, cy, w, h };
+  const char *arteCard = artePoster(it);
+  GLuint t = arteCard[0] ? tex_obter_larg(arteCard, w) : 0;
+  float aArte = i < VT_MAX ? revela_arte(&revArte[i], t != 0, agora) : 1.0f, e = 4.0f;
+  if (!t || aArte < 0.999f) gfx_cor(r, 0.0f, 36 / 255.0f, 36 / 255.0f, 36 / 255.0f, ac);
+  if (t) {
+    gfx_tex_aspect_atual = tex_aspecto(arteCard);
+    gfx_rect(r, t, GFX_CARD, 1.0f, 0, 0, 0.0f, 0, 0, 0, ac * aArte);
+    gfx_tex_aspect_atual = 0.0f;
+  }
+  marcaEstado(r, it, ac);
+  if (sel) {
+    gfx_cor((GfxRect){ r.x, r.y, r.w, e }, 0.0f, 1, 1, 1, ac);
+    gfx_cor((GfxRect){ r.x, r.y + r.h - e, r.w, e }, 0.0f, 1, 1, 1, ac);
+    gfx_cor((GfxRect){ r.x, r.y + e, e, r.h - 2.0f * e }, 0.0f, 1, 1, 1, ac);
+    gfx_cor((GfxRect){ r.x + r.w - e, r.y + e, e, r.h - 2.0f * e }, 0.0f, 1, 1, 1, ac);
+  }
+  { int c = sel ? 255 : 230;
+    TxtLinha l = txt_linha_corta(TXT_NF_AJ_SUB, it->titulo, c, c, c, 255, w);
+    txt_desenhar_alpha(l, cx, cy + h + 10.0f, ac);
+    if (yearOf(it) != 9999) {
+      char ano[8];
+      TxtLinha y;
+      snprintf(ano, sizeof ano, "%d", yearOf(it));
+      y = txt_linha(TXT_CAPTION, ano, 170, 174, 182, 255);
+      txt_desenhar_alpha(y, cx, cy + h + 10.0f + l.h + 4.0f, ac * (sel ? 1.0f : 0.85f));
+    } }
+}
 static void cartazGrade(int i, const CatItem *it, float cx, float cy, float w, float h,
                         float ac, Uint32 agora, int sel) {
   int c = sel ? 255 : 214;
+  if (vtNf()) { cartazGradeNf(i, it, cx, cy, w, h, ac, agora, sel); return; }
   if (lay == VT_LAY_GRADE) {
     // A GRADE DE SEMPRE, pixel por pixel: o mesmo raio e o mesmo foco de antes.
     GfxRect r0 = { cx, cy, w, h }, r = r0;
@@ -3716,8 +3755,9 @@ void vertudo_desenhar(Uint32 agora) {
   if (ondaArmada && n > 0) { ondaEm = agora ? agora : 1u; ondaArmada = 0; }
   if (ondaEm && revela_onda_fim(ondaEm, agora)) ondaEm = 0;
   { GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-    gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, a); }
-  themeBackground(a);
+    if (vtNf()) gfx_cor(tela, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, a);
+    else gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, a); }
+  if (!vtNf()) themeBackground(a);
 
   // DECADAS: o cabecalho da secao de cima fica PRESO no topo enquanto ela rola;
   // os cartazes passam a ser recortados abaixo dele. A secao seguinte, ao
@@ -3797,6 +3837,6 @@ void vertudo_desenhar(Uint32 agora) {
   themeHeader(a,x0);
   if (collection) botaoExibicao(a, cabCy);
 
-  if (n > 0 && !vtTelefone()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
+  if (n > 0 && !vtTelefone() && !vtNf()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
   gfx_escala_sair(escalaAnterior);
 }

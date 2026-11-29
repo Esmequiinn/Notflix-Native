@@ -145,9 +145,12 @@ static GfxRect heroAcaoRect(float *x, float *cy, float w, float h) {
 // os desenham, la embaixo; subiram porque larguraItem e xItem, no topo,
 // precisam deles para posicionar as SECOES novas.
 // Glass UI (mockup "Detalhe", "Mais como este"): cartaz 218x327, vao 24.
-#define REL_CARD_W   (212.0f * gfx_poster_k())
-#define REL_CARD_H   (318.0f * gfx_poster_k())
-#define REL_CARD_GAP  (32.0f + 8.0f * NV_DETP_ESP)
+#define REL_CARD_W   (nfdAtivo() ? 520.0f : 212.0f * gfx_poster_k())
+#define REL_CARD_H   (nfdAtivo() ? 292.0f : 318.0f * gfx_poster_k())
+#define NFD_EP_W     500.0f
+#define NFD_EP_TH    281.0f
+#define NFD_EP_H     440.0f
+#define REL_CARD_GAP  (nfdAtivo() ? 24.0f : 32.0f + 8.0f * NV_DETP_ESP)
 
 // MINI CARD DA COLECAO (#194, 2a volta). Um cartao UNICO deitado, e nao uma
 // fileira de cartazes: o dono viu a lista de nomes e pediu algo que "nao fique
@@ -734,6 +737,8 @@ static const int ORDEM_FILME_NF[] = {
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES, SEC_PROGTEMP };
 enum { NFD_PLAY, NFD_INICIO, NFD_EPIS, NFD_SIMIL, NFD_TRAILER, NFD_FONTES, NFD_LISTA, NFD_VISTO, NFD_N };
 static int nfdAtivo(void);
+static void nfdEpisodio(GfxRect r, int c, float f, float a);
+static void nfdRelacionados(float x, float y, float a, int primeiro, int limite);
 static int nfdSecaoOculta(int r);
 static int nfdTecla(SDL_Keycode k);
 static void nfdExecutar(int pos, Uint32 dur);
@@ -2281,15 +2286,17 @@ static float epEscala(void) {
   return epModerna() ? S[ajustes_ep_tamanho()] : 1.0f;
 }
 static float epThumbH(void) {
+  if (nfdAtivo()) return NFD_EP_TH;
   return (epModerna() ? NV_DETP_EPM_THUMB_H * epEscala() : 236.0f) * gfx_poster_k();
 }
-static float epCardW(void) { return (epModerna() ? NV_DETP_EP_W * epEscala() : 420.0f) * gfx_poster_k(); }
+static float epCardW(void) { if (nfdAtivo()) return NFD_EP_W; return (epModerna() ? NV_DETP_EP_W * epEscala() : 420.0f) * gfx_poster_k(); }
 static float epCardH(void) {
+  if (nfdAtivo()) return NFD_EP_H;
   if (!epModerna()) return ANC(464.0f);
   return epThumbH() + NV_DETP_EPM_SIN_DY +
          (float)NV_DETP_EPM_SIN_LINHAS * NV_DETP_EP_LD_SIN + 15.0f;
 }
-static float epCardPasso(void) { return epCardW() + ((NV_DETP_EP_PASSO - NV_DETP_EP_W) * epEscala()); }
+static float epCardPasso(void) { if (nfdAtivo()) return NFD_EP_W + 24.0f; return epCardW() + ((NV_DETP_EP_PASSO - NV_DETP_EP_W) * epEscala()); }
 // Text padding follows each layout; Standard keeps the old 18 px inset.
 static float epTextoW(void) { return epCardW() - (epModerna() ? NV_DETP_EPM_TEXTO_X : 18.0f) * 2.0f; }
 // Both layouts keep their synopsis below the thumbnail.
@@ -2348,7 +2355,7 @@ static float alturaSecao(int r) {
     case SEC_ELENCO:     return ajustes_vidro() ? elencoCartao(0, 0).h : NV_DETF_EL_ALT;
     // B2 (glass): trailer title and poster caption live inside the art.
     case SEC_TRAILERS:     return ajustes_vidro() ? NV_DETF_TR_VIDEO_H : NV_DETF_TR_ALT;
-    case SEC_RELACIONADOS: return REL_CARD_H + (ajustes_vidro() ? 0.0f : 56.0f);   // cartaz + titulo/ano
+    case SEC_RELACIONADOS: return REL_CARD_H + (nfdAtivo() ? 92.0f : ajustes_vidro() ? 0.0f : 56.0f);   // cartaz + titulo/ano
     // Um mini card so, qualquer que seja o tamanho da saga.
     case SEC_COLECAO:      return COL_CARD_H;
     // + o cabecalho: sem ele a secao seguinte ("Detalhes do Filme") era
@@ -4248,7 +4255,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   if (toquerol_livre(&toqueDetalhe)) { scrollY = toquerol_clamp(scrollY, 0, fmaxf(0, docFim - NV_TELA_H)); velY = 0; }
   else
 #endif
-  scrollY = anim_mola2(&velY, scrollY, alvoY, dt, NV_MOLA2_SCROLL);
+  scrollY = anim_mola2(&velY, scrollY, alvoY, dt, nfdAtivo() ? 24.0f : NV_MOLA2_SCROLL);
 }
 
 // ---------------------------------------------------------------------------
@@ -5710,6 +5717,7 @@ static void desenhaMinhaNotaEpisodio(GfxRect th, const char *imdb, int temp, int
 
 static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agora);
 static void desenhaEpisodio(GfxRect r, int c, float f, float a, Uint32 agora) {
+  if (nfdAtivo()) { nfdEpisodio(r, c, f, a); return; }
   float ft=anim_clamp(f,0,1);
   // Reuse the focus spring and transform the complete card, including its text.
   gfx_transformar(r.x+r.w*.5f,r.y+r.h*.5f,1+.035f*ft,0,-8*ft);
@@ -6498,6 +6506,7 @@ static int relIndice(void) {
 }
 
 static void desenhaRelacionados(float x, float y, float a, int primeiro, int limite) {
+  if (nfdAtivo()) { nfdRelacionados(x, y, a, primeiro, limite); return; }
   int n = extras_n_relacionados(), i;
   int naLista = relNaLista();
   int foc = relIndice();
@@ -7495,7 +7504,7 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   // de temporadas comeca em 1080 e a pilula e desenhada em 1160), por isso as
   // duas constantes coexistem em vez de uma sair da outra.
   float y;
-  if (!ehSerie() || (nfdAtivo() && r != SEC_TEMPORADAS && r != SEC_EPISODIOS)) y = conteudoSec[r];
+  if (!ehSerie() || nfdAtivo()) y = conteudoSec[r];
   else switch (r) {
     case SEC_TEMPORADAS: y = epTempY(); break;
     case SEC_EPISODIOS:  y = epRowY();  break;
@@ -7661,8 +7670,8 @@ static void desenhaEsqueletoEpisodios(float a) {
   float yt, ye;
   if (!ehSerie() || cat_n_episodios(idx) > 0 ||
       !desc_episodios_carregando(idx)) return;
-  yt = epTempY() - scrollY;
-  ye = epRowY() - scrollY;
+  yt = (nfdAtivo() ? conteudoSec[SEC_TEMPORADAS] : epTempY()) - scrollY;
+  ye = (nfdAtivo() ? conteudoSec[SEC_EPISODIOS] : epRowY()) - scrollY;
 
   if (yt < NV_TELA_H && yt + NV_DETP_TEMP_H > 0) {
     for (c = 0; c < 3; c++) {

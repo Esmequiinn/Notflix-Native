@@ -886,6 +886,7 @@ void biblioteca_alternar_lista(int i) {
 }
 
 int biblioteca_quer_sair(void) { return sair; }
+void biblioteca_cancelar_sair(void) { sair = 0; }
 int biblioteca_pediu_relogio(void) { int v = pediuRelogio; pediuRelogio = 0; return v; }
 
 int biblioteca_pediu_abrir(int *indiceCatalogo) {
