@@ -326,6 +326,45 @@ static void nfdLinha(int acao, GfxRect r, int foco, float a) {
   }
 }
 
+static void nfdAquecer(void) {
+  static int idxQ = -1, txtPasso;
+  int n = ehSerie() ? epVisiveis() : 0, nr = extras_n_relacionados(), i;
+  const CatItem *serie = cat_item(idx);
+  if (idxQ != idx) { idxQ = idx; txtPasso = 0; }
+  for (i = 0; i < 5 && i < n; i++) {
+    const CatEp *ep = cat_episodio(idx, epAbsoluto(i));
+    const char *arte = ep && ep->thumb[0] ? ep->thumb : serie && serie->backdrop[0] ? serie->backdrop : NULL;
+    if (arte && tex_lookahead_pedir(arte, NFD_EP_W)) return;
+  }
+  for (i = 0; i < 5 && i < nr; i++) {
+    const char *fu = extras_relacionado_fundo(i);
+    const char *arte = fu[0] ? fu : extras_relacionado_poster(i);
+    if (arte[0] && tex_lookahead_pedir(arte, REL_CARD_W)) return;
+  }
+  if (txtPasso < 6 && txtPasso < n) {
+    const CatEp *ep = cat_episodio(idx, epAbsoluto(txtPasso));
+    char b[64];
+    snprintf(b, sizeof b, i18n("EPISÓDIO %d"), ep ? ep->episodio : txtPasso + 1);
+    txt_linha(TXT_CAPTION2, b, 164, 169, 176, 255);
+    if (ep && ep->nome[0]) txt_bloco_corta(TXT_NF_AJ_GRP, ep->nome, 255, 255, 255, 0, 0, NFD_EP_W, 34.0f, 0.0f, 2);
+    if (ep && ep->data[0]) {
+      const char *d = ep->data;
+      if (!ajustes_data_completa() && strlen(d) >= 4) d += strlen(d) - 4;
+      txt_linha_corta(TXT_CAPTION, d, 170, 174, 182, 255, NFD_EP_W);
+    }
+    txtPasso++;
+    return;
+  }
+  if (txtPasso < 12 && txtPasso - 6 < nr) {
+    int k = txtPasso - 6;
+    if (k >= 0) {
+      txt_linha_corta(TXT_NF_AJ_VAL, extras_relacionado_titulo(k), 255, 255, 255, 255, REL_CARD_W);
+      if (extras_relacionado_ano(k)[0]) txt_linha(TXT_CAPTION, extras_relacionado_ano(k), 170, 174, 182, 255);
+    }
+    txtPasso++;
+  }
+}
+
 static void nfdHero(float a, float desloc) {
   const CatItem *ci = cat_item(idx);
   float ant = gfx_escala(), u = gfx_escala_txt();
@@ -422,6 +461,7 @@ static void nfdHero(float a, float desloc) {
     }
     gfx_sem_recorte();
   }
+  if (nivel == 0) nfdAquecer();
   gfx_escala_sair(ant);
 }
 

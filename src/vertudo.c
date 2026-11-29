@@ -548,8 +548,10 @@ static int layAuto(void) {
   // e Vitrine entram pela escolha global ou pelo botao "Exibição".
   return VT_LAY_GRADE;
 }
+static int vtNfCol(void) { return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX && !vtTelefone(); }
 static void resolverLayout(void) {
   int novo = layEscolha > VT_LAY_AUTO && layEscolha < VT_LAY_N ? layEscolha : layAuto();
+  if (vtNfCol()) novo = VT_LAY_GRADE;
   if (novo != lay) {
     if (lay == VT_LAY_VITRINE) vitCancelar();
     lay = novo; celLay = -1; orderN = -1;
@@ -1060,8 +1062,10 @@ static int nAbas(void) {
 //   Paginas cursor = a pagina; Esquerda/Direita trocam de pagina na hora.
 // Em todos o cursor == cabN() e o botao "Exibição".
 enum { VT_AB_CHIPS, VT_AB_MENU, VT_AB_BARRA, VT_AB_PAGINAS, VT_AB_TOPO };
+static int vtNfCol(void);
 static int estiloAbas(void) {
   int e = ajustes_abas_estilo();
+  if (nAbas() && vtNfCol()) return VT_AB_BARRA;
   return nAbas() && e > VT_AB_CHIPS && e <= VT_AB_TOPO ? e : VT_AB_CHIPS;
 }
 static int abaSerie(int i) { return !strcmp(collection->sources[i].type, "series"); }
@@ -2311,7 +2315,7 @@ void vertudo_evento(const SDL_Event *e) {
     if(ddAberto) { ddEvento(k); return; }
     if(k==SDLK_LEFT||(k==SDLK_UP&&ajustes_menu_topo())){ if(k==SDLK_LEFT&&tabCursor>0)tabCursor--; else pedMenu=1; }
     if(k==SDLK_UP&&!ajustes_menu_topo())pedRelogio=1;
-    if(k==SDLK_RIGHT&&tabCursor<na+(nAbas()>0))tabCursor++;   // o estilo so com abas
+    if(k==SDLK_RIGHT&&tabCursor<(vtNfCol()?na-1:na+(nAbas()>0)))tabCursor++;
     // Paginas: a seta ja troca de pagina (o deslize e o feedback).
     if((k==SDLK_LEFT||k==SDLK_RIGHT)&&est==VT_AB_PAGINAS&&tabCursor<na&&tabCursor!=source)irPagina(tabCursor);
     if(k==SDLK_RETURN||k==SDLK_KP_ENTER) {
@@ -2328,6 +2332,7 @@ void vertudo_evento(const SDL_Event *e) {
     return;
   }
   if (precisaMontar(n)) montar(n);
+  if(k==SDLK_UP&&collection&&vtNfCol()&&!nAbas()&&(n<1||celLin[foco]==0)){pedMenu=1;return;}
   if(k==SDLK_UP&&collection&&(n<1||celLin[foco]==0)){tabFocus=1;tabCursor=cursorInicial();return;}
   if((k==SDLK_RETURN||k==SDLK_KP_ENTER)&&desc_vertudo_erro()){desc_vertudo_mais();return;}
   if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e->key.repeat && temMaisVistos()) {
@@ -2791,6 +2796,21 @@ static int abasBarra(float x0, float W, char rot[][180], int n, float a) {
   }
   barraAlvoX = ax; barraAlvoW = aw;
   if (barraW < 0.0f) { barraX = ax; barraW = aw; }
+  if (vtNfCol()) {
+    gfx_cor((GfxRect){cx, Y, cw, VT_AB_H}, 0.0f, 38 / 255.0f, 38 / 255.0f, 44 / 255.0f, a);
+    { GfxRect hl = {barraX, Y + IN, barraW, H};
+      float b = tabFocus ? 1.0f : 82 / 255.0f;
+      gfx_cor(hl, 0.0f, b, b, tabFocus ? 1.0f : 90 / 255.0f, a); }
+    for (int i = 0; i < n; i++) {
+      GfxRect p = {pos[i], Y + IN, larg[i], H};
+      float cobre = 1.0f - fminf(1.0f, fabsf((p.x + p.w * .5f) - (barraX + barraW * .5f)) / (p.w * .5f + barraW * .5f));
+      float c = cobre > .5f && tabFocus ? 0.05f : cobre > .5f ? 1.0f : 0.72f;
+      TxtLinha t = txt_linha_corta(TXT_HERO_META, rot[i], 255, 255, 255, 255, larg[i] - PAD * 2);
+      ponteiro_alvo(p.x, p.y, p.w, p.h, ponteiroAba, NULL, i, 0);
+      txt_desenhar_tom(t, p.x + (p.w - t.w) * .5f, p.y + (H - t.h) * .5f, c, c, c, a);
+    }
+    return 1;
+  }
   gfx_vidro_painel((GfxRect){cx, Y, cw, VT_AB_H}, VT_AB_H * .5f, .55f, a);
   float fo = 0;
   for (int i = 0; i < n; i++) fo = fmaxf(fo, tabAnim[i]);
@@ -3824,7 +3844,7 @@ void vertudo_desenhar(Uint32 agora) {
   if(!n&&desc_vertudo_carregando())for(int i=0;i<VT_COLS;i++) {
     float w=vtTelefone()&&!timeline?VT_CARD_W:248.0f;
     float h=vtTelefone()&&!timeline?VT_CARD_H:372.0f;
-    gfx_cor((GfxRect){x0+i*(w+VT_GAP_X),VT_TOPO,w,h},.06f,.12f,.13f,.15f,a);
+    gfx_cor((GfxRect){x0+i*(w+VT_GAP_X),VT_TOPO,w,h},vtNf()?0.0f:.06f,.12f,.13f,.15f,a);
   }
   // O que passa da base apaga no fundo, nao e cortado seco na borda da tela.
   // O painel vem depois e fica por cima.
@@ -3835,7 +3855,7 @@ void vertudo_desenhar(Uint32 agora) {
 
   // CABECALHO por cima do recorte, entao ele nunca compete com a arte.
   themeHeader(a,x0);
-  if (collection) botaoExibicao(a, cabCy);
+  if (collection && !vtNfCol()) botaoExibicao(a, cabCy);
 
   if (n > 0 && !vtTelefone() && !vtNf()) { if (lay == VT_LAY_FLUXO) fluxoInfo(a, x0); else painel(a); }
   gfx_escala_sair(escalaAnterior);

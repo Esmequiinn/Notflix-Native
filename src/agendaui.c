@@ -1566,6 +1566,13 @@ static void desenhaEsquerda(const AgC1 *L, float a) {
 
   if (t < 1.0f && arteAnt.imdb[0]) arteItem(art, &arteAnt, 24.0f, a);
   arteItem(art, it, 24.0f, a * (arteAnt.imdb[0] ? t : 1.0f));
+  { static const int ORD[] = { 1, -1, 2, -2, 3, 4 };
+    int k, n = agenda_n();
+    for (k = 0; k < (int)(sizeof ORD / sizeof ORD[0]); k++) {
+      int j = foco + ORD[k];
+      const AgItem *v = j >= 0 && j < n ? agenda_lista(j) : NULL;
+      if (v && v->fundo[0] && tex_lookahead_pedir(v->fundo, art.w)) break;
+    } }
   if (!it) return;
   a *= 0.25f + 0.75f * t;
 
