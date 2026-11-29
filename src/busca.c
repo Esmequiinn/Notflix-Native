@@ -53,8 +53,12 @@
 #include "spotpessoa.h"
 #include "spotlight.h"
 #include "ctxlista.h"
+#include "logoapp.h"
+#include "idiomacod.h"
 #include <string.h>
 #include <stdio.h>
+
+static int nfBu(void) { return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX; }
 
 // --- GLASS UI "ILHA" (mockup aprovado, secao 10 de design/glass-ilha) ---------
 // Campo e teclado sao DUAS ILHAS na coluna da esquerda (520 de largura); a
@@ -73,7 +77,7 @@
 #define BU_COL_GAP     56.0f
 #define BU_CAMPO_H     buCampoH()
 #define BU_ILHA_GAP    22.0f
-#define BU_KB_PAD      20.0f
+#define BU_KB_PAD      (nfBu() ? 0.0f : 20.0f)
 #define BU_CAMPO_PADX  28.0f
 static int buRetrato(void) {
 #ifdef NV_TOUCH_UI
@@ -104,13 +108,14 @@ static float buResY(void);
 #define BU_TOPO_VAO 28.0f
 static float buTopoEsq(void) {
   float px, py, pw, ph;
+  if (nfBu()) return ANC(112.0f);
   if (menu_pilula_rect(&px, &py, &pw, &ph)) return ANC(fmaxf(64.0f, py + ph + BU_TOPO_VAO));
   return ANC(64.0f);
 }
 
 // --- Teclado -----------------------------------------------------------------
-#define BU_TECLA_W     66.0f
-#define BU_TECLA_GAP   10.0f
+#define BU_TECLA_W     (nfBu() ? 76.0f : 66.0f)
+#define BU_TECLA_GAP   (nfBu() ? 12.0f : 10.0f)
 #define BU_KB_COLS      6
 // FILEIRAS DE TECLAS DE LETRA, no maximo (o layout latino usa 6; o cirilico, 7)
 // mais a de baixo (espaco/apagar/limpar/layout). O numero vivo e kbFil.
@@ -119,7 +124,7 @@ static float buTopoEsq(void) {
 #define BU_KB_W       (BU_KB_COLS * BU_TECLA_W + (BU_KB_COLS - 1) * BU_TECLA_GAP)
 #define BU_KB_X       buX()
 #define BU_KB_Y       (buTopoEsq() + BU_CAMPO_H + BU_ILHA_GAP)   // topo da ilha do teclado
-#define BU_TECLA_RAIO   20.0f
+#define BU_TECLA_RAIO   (nfBu() ? 8.0f : 20.0f)
 #define BU_MAX_CONSULTA 48
 
 // --- Coluna da direita --------------------------------------------------------
@@ -134,10 +139,10 @@ static float buTopoEsq(void) {
 // Rotulo em caixa alta (15/700) 18 acima do conteudo; melhor resultado 226 de
 // altura (capa 330x186 + padding 20); cartaz 180x270, nome 17 a 10 abaixo.
 #define BU_KICK_H       34.0f
-#define BU_MELHOR_H    fmaxf(226.0f, 186.0f * gfx_poster_k() + 40.0f)
+#define BU_MELHOR_H    (nfBu() ? 315.0f : fmaxf(226.0f, 186.0f * gfx_poster_k() + 40.0f))
 #define BU_CARTAZ_W    (180.0f * gfx_poster_k())
 #define BU_CARTAZ_H    (270.0f * gfx_poster_k())
-#define BU_NOME_ALT     (buTecladoNativo() ? 50.0f : 30.0f)
+#define BU_NOME_ALT     (nfBu() ? 0.0f : buTecladoNativo() ? 50.0f : 30.0f)
 #define BU_SECAO_GAP    34.0f
 
 // --- Buscas recentes (campo vazio; regras em buscasrec.h) ---------------------
@@ -631,6 +636,7 @@ static void refiltrar(void) {
 
   // PESSOAS (mockup): a fileira entra logo depois da primeira de titulos.
   montarPessoas(alvo);
+  if (nfBu()) nPess = 0;
   if (nPess > 0 && nFil < BU_MAX_FILEIRAS) {
     int pos = nFil < (fil[0].melhor ? 2 : 1) ? nFil : (fil[0].melhor ? 2 : 1);
     if (nFil == 0) pos = 0;
@@ -1561,6 +1567,11 @@ static void buAlvoResultado(GfxRect r, PonteiroFn focar, int a, int b) {
 
 static void buCabecalho(int r, float y, float larg) {
   const char *titulo = fil[r].melhor ? i18n("Melhor resultado") : fil[r].titulo;
+  if (nfBu()) {
+    TxtLinha t = txt_linha_corta(TXT_NF_ROW, titulo, 244, 244, 245, 255, larg);
+    txt_desenhar(t, BU_RES_X, y - 6.0f);
+    return;
+  }
 #ifdef NV_TOUCH_UI
   if (buTelefone()) {
   int origem = !fil[r].melhor && fil[r].origem && fil[r].origem[0];
@@ -1597,6 +1608,7 @@ static void buCabecalho(int r, float y, float larg) {
 static void buPilulaAcento(GfxRect r, float raioPx, float a) {
   float ar, ag, ab;
   if (a <= 0.003f) return;
+  if (nfBu()) { gfx_cor(r, raioPx / r.h, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, a); return; }
   ajustes_acento(&ar, &ag, &ab);
   gfx_rect((GfxRect){ r.x - 14, r.y - 2, r.w + 28, r.h + 30 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
            ar, ag, ab, 0.32f * a);
@@ -1606,6 +1618,7 @@ static void buPilulaAcento(GfxRect r, float raioPx, float a) {
 // Neutro da tecla/chip em repouso: branco 7-8% no vidro, #202127/#24262C no solido.
 static void buNeutro(GfxRect r, float raioPx, float vidA, float a) {
   const float g = gfx_opacidade_grupo;
+  if (nfBu()) { if (a > 0.003f) gfx_anel(r, raioPx / r.h, 2.0f, 58 / 255.0f, 58 / 255.0f, 66 / 255.0f, a); return; }
   gfx_opacidade_grupo = g * a;
   ajustes_ui_neutro(r, raioPx, vidA);
   gfx_opacidade_grupo = g;
@@ -1626,8 +1639,35 @@ static void buArte(GfxRect r, const char *url, float raioPx, float a) {
 
 // Ilha do campo: lupa, texto 28/500, cursor no acento; com teclado/voz do
 // sistema (Android) o campo e alvo de foco e o microfone/celular entram no fim.
+static void desenhaCampoNf(Uint32 agora) {
+  GfxRect c = { buX(), buTopoEsq(), BU_COL_W, BU_CAMPO_H };
+  float tx = c.x, maxW = c.w - (celb_disponivel() ? c.h : 0.0f) - 12.0f;
+  if (celb_disponivel()) {
+    float d = c.h - 20.0f;
+    celb_botao(CELB_BUSCA, (GfxRect){ c.x + c.w - d, c.y + 10.0f, d, d }, painel == 0 && campoFoco == 3,
+               focarCampoPonteiro, 3, 0, 1.0f);
+  }
+  if (nConsulta) {
+    char up[BU_MAX_CONSULTA * 2];
+    int i;
+    snprintf(up, sizeof up, "%s", consulta);
+    for (i = 0; up[i]; i++) if (up[i] >= 'a' && up[i] <= 'z') up[i] = (char)(up[i] - 32);
+    { TxtLinha l = txt_linha_corta(TXT_NF_CARD_TIT, up, 244, 244, 245, 255, maxW);
+      txt_desenhar(l, tx, c.y + (c.h - l.h) * 0.5f);
+      tx += (float)l.w + 4.0f; }
+  } else {
+    int lg = ajustes_idioma();
+    TxtLinha l = txt_linha_corta(TXT_NF_CARD_TIT, lg == IDIOMA_PT ? "Buscar" : lg == IDIOMA_ES ? "Buscar" : "Search",
+                                 108, 108, 116, 255, maxW);
+    txt_desenhar(l, tx, c.y + (c.h - l.h) * 0.5f);
+  }
+  if (painel == 0 && (agora / 500) % 2 == 0)
+    gfx_cor((GfxRect){ nConsulta ? tx : tx - 6.0f, c.y + (c.h - 40.0f) * 0.5f, 3.0f, 40.0f }, 0.5f, 1, 1, 1, 0.9f);
+}
+
 static void desenhaCampo(Uint32 agora) {
   GfxRect c = { buX(), buTopoEsq(), BU_COL_W, BU_CAMPO_H };
+  if (nfBu()) { desenhaCampoNf(agora); return; }
   TxtEstilo estilo = buTecladoNativo() ? TXT_HEADLINE : TXT_CALLOUT;
   float ar, ag, ab;
   ajustes_acento(&ar, &ag, &ab);
@@ -1695,7 +1735,7 @@ static void desenhaTeclado(void) {
   int linhas = kbFil + 1;
   GfxRect ilha = { BU_KB_X, BU_KB_Y, BU_COL_W,
                    2.0f * BU_KB_PAD + linhas * BU_TECLA_W + (linhas - 1) * BU_TECLA_GAP };
-  ajustes_ui_ilha(ilha, 32.0f, 0);
+  if (!nfBu()) ajustes_ui_ilha(ilha, 32.0f, 0);
   for (int f = 0; f <= kbFil; f++) {
     for (int c = 0; c < KB_COLUNAS[f]; c++) {
       float k = animTecla[f][c];
@@ -1706,13 +1746,14 @@ static void desenhaTeclado(void) {
       const char *s;
       if (f < kbFil) {
         snprintf(rotulo, sizeof rotulo, "%s", kbTeclas[f * BU_KB_COLS + c]);
+        if (nfBu() && rotulo[0] >= 'a' && rotulo[0] <= 'z' && !rotulo[1]) rotulo[0] = (char)(rotulo[0] - 32);
         s = rotulo;
       } else s = (c == 0) ? i18n("espaço") : (c == 1 ? i18n("apagar")
                : (c == 2 ? i18n("limpar") : c == 3 ? (pagSim ? "abc" : "?!#")
                : (layoutCir ? "ABC" : "\xd0\x90\xd0\x91\xd0\x92")));
       // The tone eases every frame while focus moves: tint the cached white
       // line at draw time instead of rasterizing one line per tone.
-      float tom = anim_mistura(243.0f, (float)ajustes_tinta_foco(), k) / 255.0f;
+      float tom = anim_mistura(243.0f, nfBu() ? 11.0f : (float)ajustes_tinta_foco(), k) / 255.0f;
       TxtLinha l = f < kbFil ? txt_linha(TXT_G26B, s, 255, 255, 255, 255)
                              : txt_linha_corta(TXT_AJ_SEG, s, 255, 255, 255, 255, t.w - 8.0f);
       txt_desenhar_tom(l, t.x + (t.w - l.w) * 0.5f, t.y + (t.h - l.h) * 0.5f, tom, tom, tom, 1.0f);
@@ -1905,6 +1946,39 @@ static void desenhaResultados(Uint32 agora) {
       continue;
     }
 
+    if (fil[r].melhor && nfBu()) {
+      const CatItem *ci = cat_item(fil[r].itens[0]);
+      float f = animRes[r][0];
+      if (!ci) continue;
+      { const char *url = ci->backdrop[0] ? ci->backdrop : ci->poster;
+        GfxRect art = { BU_RES_X, cy, 560.0f, 315.0f };
+        float raio = 4.0f / art.h, tx = art.x + art.w + 36.0f, tw = BU_DIR - tx, ty = art.y + 24.0f;
+        buAlvoResultado(art, ponteiroResultado, r, 0);
+        if (f > 0.01f) gfx_cor((GfxRect){ art.x - 5.0f, art.y - 5.0f, art.w + 10.0f, art.h + 10.0f }, 8.0f / (art.h + 10.0f), 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
+        buArte(art, posterprov_card_formato(ci->origem, ci->imdb, ci->tmdb, ci->tipo, url, ci->backdrop[0] != 0), 4.0f, 1.0f);
+        (void)raio;
+        { TxtLinha nome = txt_linha_corta(TXT_NF_CARD_TIT, ci->titulo, 244, 244, 245, 255, tw);
+          txt_desenhar(nome, tx, ty);
+          ty += nome.h + 10.0f; }
+        if (ci->meta[0]) {
+          TxtLinha meta = txt_linha_corta(TXT_NF_META, ci->meta, 244, 244, 245, 255, tw);
+          txt_desenhar_alpha(meta, tx, ty, 0.82f);
+          ty += meta.h + 12.0f;
+        }
+        if (ci->sinopse[0]) txt_bloco_corta(TXT_NF_DESC, ci->sinopse, 244, 244, 245, tx, ty, tw, 34.0f, 0.9f, 4);
+        if (painel == 1 && focus_indice(&focoRes, r, 0)) {
+          itemFoco.indice = fil[r].itens[0];
+          itemFoco.rect   = art;
+          itemFoco.arte   = url;
+          itemFoco.titulo = ci->titulo;
+          itemFoco.genero = ci->genero;
+          itemFoco.meta   = ci->meta;
+          temItemFoco = 1;
+        } }
+      gfx_opacidade_grupo = grupo;
+      continue;
+    }
+
     if (fil[r].melhor) {
       // O MELHOR RESULTADO: tile de 226 (ilha), capa 330x186, titulo 40/700.
       const CatItem *ci = cat_item(fil[r].itens[0]);
@@ -1975,12 +2049,14 @@ static void desenhaResultados(Uint32 agora) {
           }
           float entra = filEntraEm[r]
                       ? revela_entra(filEntraEm[r], revela_onda_atraso(c - c0, 0), agora) : 1.0f;
-          float esc = 1.0f + 0.05f * f;
+          float esc = nfBu() ? 1.0f : 1.0f + 0.05f * f;
           GfxRect p = { px - cw * (esc - 1.0f) * 0.5f, cy - ch * (esc - 1.0f) * 0.5f - 6.0f * f
                           + (1.0f - entra) * NV_ENTRA_DY, cw * esc, ch * esc };
-          float raio = 14.0f / p.h;
+          float raio = (nfBu() ? 4.0f : 14.0f) / p.h;
           gfx_opacidade_grupo = grupo * entra;
-          if (f > 0.01f)
+          if (nfBu() && f > 0.01f)
+            gfx_cor((GfxRect){ p.x - 5.0f, p.y - 5.0f, p.w + 10.0f, p.h + 10.0f }, 8.0f / (p.h + 10.0f), 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
+          else if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);
           { const char *arte = posterprov_card_addon(ci->origem, ci->imdb, ci->tmdb, ci->tipo, ci->poster);
@@ -2000,7 +2076,7 @@ static void desenhaResultados(Uint32 agora) {
               gfx_esqueleto(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f);
             else
               gfx_cor(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f); }
-          { TxtLinha tn = txt_linha_corta(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_GENERO,
+          if (!nfBu()) { TxtLinha tn = txt_linha_corta(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_GENERO,
                                          ci->titulo, BU_TX, cw);
             txt_desenhar_alpha(tn, p.x, p.y + p.h + 10.0f, anim_mistura(0.62f, 1.0f, f)); }
           if (painel == 1 && focus_indice(&focoRes, r, c)) {
@@ -2025,12 +2101,13 @@ static void busca_desenhar_(Uint32 agora) {
 #ifdef NV_TOUCH_UI
   if (buTelefone()) ponteiro_rolagem(toqueBuscaRolar);
 #endif
+  if (nfBu()) gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f);
+  else {
   ajustes_ui_fundo();
-  // O .fundo da pagina no mockup (preto 70% em cima, 92% a 60%): os resultados
-  // e o teclado leem sobre a arte sem competir com ela.
   { GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     gfx_cor(tela, 0, 0, 0, 0, 0.45f);
     gfx_veu_css(tela, 0, 1.0f, 1.0f, 0.60f); }
+  }
   desenhaCampo(agora);
   desenhaTeclado();
   desenhaResultados(agora);
