@@ -7876,6 +7876,7 @@ static void homeResidencia(void) {
 }
 
 #include "home_notflix.inc"
+#include "home_milista.inc"
 
 static void home_desenhar_(Uint32 agora) {
   homeResidencia();

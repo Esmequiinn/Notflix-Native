@@ -14,7 +14,7 @@
 #define NF_PAD        16.0f
 #define NF_ROW_GAP    30.0f
 #define NF_PEEK       26.0f
-#define NF_RAIO_PX    4.0f
+#define NF_RAIO_PX    0.0f
 #define NF_BG_R       (11.0f / 255.0f)
 #define NF_BG_G       (11.0f / 255.0f)
 #define NF_BG_B       (13.0f / 255.0f)
@@ -35,9 +35,12 @@ static float nfHeroMix = 1.0f;
 static int nfHeroAnt = -1;
 static Uint32 nfUltQuadro;
 static int nfRolado;
+static Uint32 nfMlRoladoEm;
 
 int home_notflix_rolado(void) {
-  return layoutHome() == HOME_LAYOUT_NOTFLIX && nfRolado;
+  if (layoutHome() != HOME_LAYOUT_NOTFLIX) return 0;
+  if (nfMlRoladoEm && SDL_GetTicks() - nfMlRoladoEm < 200u) return 1;
+  return nfRolado && !detail_aberto();
 }
 
 static int nfAtivo(void) {

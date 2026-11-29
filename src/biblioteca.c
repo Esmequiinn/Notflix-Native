@@ -84,6 +84,7 @@
 #include "layout.h"
 #include "segurar.h"
 #include "ajustes.h"
+#include "home.h"
 #include "idiomacod.h"
 #include "nlanc.h"
 #include "ctxmenu.h"
@@ -2598,6 +2599,40 @@ static void biblioteca_desenhar_(Uint32 agora) {
 
 // ESCALA DE TEXTO E COMPONENTES (escala.h): as entradas publicas ligam a camada
 // de texto; o corpo mede NV_TELA_W/H na tela virtual dela.
-void biblioteca_evento(const SDL_Event *e) { TXT_INI(); biblioteca_evento_(e); TXT_FIM(); }
+static int mlItens[CAT_MAX];
+static int nfMl(void) { return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX; }
+static int mlColetar(void) {
+  int n = cat_n(), k = 0, i, j;
+  atualizarFonte();
+  if (n > CAT_MAX) n = CAT_MAX;
+#ifdef NV_LINUX_DESKTOP
+  if (getenv("NUVIO_ML_TESTE")) { for (i = 0; i < n && k < 12; i++) if (cat_item(i)) mlItens[k++] = i; return k; }
+#endif
+  for (i = 0; i < n && k < CAT_MAX; i++) {
+    const CatItem *ci = cat_item(i);
+    int dup = 0;
+    if (!ci || !salvoNaFonte(ci)) continue;
+    for (j = 0; j < k && !dup; j++) {
+      const CatItem *o = cat_item(mlItens[j]);
+      if (o && salvos_mesmo_titulo(o->imdb, ci->imdb)) dup = 1;
+    }
+    if (!dup) mlItens[k++] = i;
+  }
+  return k;
+}
+void biblioteca_evento(const SDL_Event *e) {
+  if (nfMl()) {
+    if (e->type == SDL_KEYDOWN) {
+      int abrir = -1, n = mlColetar();
+      if (e->key.keysym.scancode == NV_SCANCODE_BACK || home_milista_tecla(e->key.keysym.sym, mlItens, n, &abrir)) sair = 1;
+      if (abrir >= 0) pedido = abrir;
+    }
+    return;
+  }
+  TXT_INI(); biblioteca_evento_(e); TXT_FIM();
+}
 void biblioteca_atualizar(float dt, Uint32 agora) { TXT_INI(); biblioteca_atualizar_(dt, agora); TXT_FIM(); }
-void biblioteca_desenhar(Uint32 agora) { float teto; ajustes_ui_notflix_ini(&teto); TXT_INI(); biblioteca_desenhar_(agora); TXT_FIM(); ajustes_ui_notflix_fim(teto); }
+void biblioteca_desenhar(Uint32 agora) {
+  if (nfMl()) { TXT_INI(); home_milista_desenhar(mlItens, mlColetar(), agora); TXT_FIM(); return; }
+  TXT_INI(); biblioteca_desenhar_(agora); TXT_FIM();
+}

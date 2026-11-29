@@ -1954,8 +1954,8 @@ static void desenhaResultados(Uint32 agora) {
         GfxRect art = { BU_RES_X, cy, 560.0f, 315.0f };
         float raio = 4.0f / art.h, tx = art.x + art.w + 36.0f, tw = BU_DIR - tx, ty = art.y + 24.0f;
         buAlvoResultado(art, ponteiroResultado, r, 0);
-        if (f > 0.01f) gfx_cor((GfxRect){ art.x - 5.0f, art.y - 5.0f, art.w + 10.0f, art.h + 10.0f }, 8.0f / (art.h + 10.0f), 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
-        buArte(art, posterprov_card_formato(ci->origem, ci->imdb, ci->tmdb, ci->tipo, url, ci->backdrop[0] != 0), 4.0f, 1.0f);
+        if (f > 0.01f) gfx_cor((GfxRect){ art.x - 5.0f, art.y - 5.0f, art.w + 10.0f, art.h + 10.0f }, 0.0f, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
+        buArte(art, posterprov_card_formato(ci->origem, ci->imdb, ci->tmdb, ci->tipo, url, ci->backdrop[0] != 0), 0.0f, 1.0f);
         (void)raio;
         { TxtLinha nome = txt_linha_corta(TXT_NF_CARD_TIT, ci->titulo, 244, 244, 245, 255, tw);
           txt_desenhar(nome, tx, ty);
@@ -2052,10 +2052,10 @@ static void desenhaResultados(Uint32 agora) {
           float esc = nfBu() ? 1.0f : 1.0f + 0.05f * f;
           GfxRect p = { px - cw * (esc - 1.0f) * 0.5f, cy - ch * (esc - 1.0f) * 0.5f - 6.0f * f
                           + (1.0f - entra) * NV_ENTRA_DY, cw * esc, ch * esc };
-          float raio = (nfBu() ? 4.0f : 14.0f) / p.h;
+          float raio = (nfBu() ? 0.0f : 14.0f) / p.h;
           gfx_opacidade_grupo = grupo * entra;
           if (nfBu() && f > 0.01f)
-            gfx_cor((GfxRect){ p.x - 5.0f, p.y - 5.0f, p.w + 10.0f, p.h + 10.0f }, 8.0f / (p.h + 10.0f), 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
+            gfx_cor((GfxRect){ p.x - 5.0f, p.y - 5.0f, p.w + 10.0f, p.h + 10.0f }, 0.0f, 244 / 255.0f, 244 / 255.0f, 245 / 255.0f, f);
           else if (f > 0.01f)
             gfx_rect((GfxRect){ p.x - 16, p.y - 4, p.w + 32, p.h + 40 }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,
                      0, 0, 0, 0.50f * f);

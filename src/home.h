@@ -103,6 +103,8 @@ void hero_meta_linha(const CatItem *ci, char *dst, size_t n);
 // 1 com a pagina no topo (layout Dinamica), caindo a 0 ao rolar; 1 nos outros.
 float home_topo_fracao(void);
 int home_notflix_rolado(void);
+int home_milista_tecla(SDL_Keycode k, const int *itens, int n, int *abrir);
+void home_milista_desenhar(const int *itens, int n, Uint32 agora);
 // Layout Dinamica: as pastas (indices de col_folder) da fileira de colecao
 // "Streaming", que sai da home e vai para a barra aberta. 0 sem a fileira ou
 // nos outros layouts.
