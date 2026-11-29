@@ -1142,7 +1142,9 @@ static void aj2EditorEscolha(GfxRect m) {
 #endif
         ponteiro_alvo(r.x, r.y, r.w, r.h, ac, ativar, i, 0);
     }
-    if (foco) ajFocoLinha(r, 28, 1, 1);
+    int nfE = nfaAtiva();
+    if (foco && nfE) gfx_cor(r, 0.5f, 245 / 255.0f, 245 / 255.0f, 245 / 255.0f, 1.0f);
+    else if (foco) ajFocoLinha(r, 28, 1, 1);
     if(uxOp==AJ_GUIA_CATEGORIAS && i<uxNCategorias) {
       // A dedicated trailing checkbox cannot overlap the two text lines.
       float textoX=r.x+30,limite=fmaxf(1,r.w-104);
@@ -1161,7 +1163,7 @@ static void aj2EditorEscolha(GfxRect m) {
       y+=passo;continue;
     }
     fv = marcaDoValor(uxOp, o->valores && i < o->n ? o->valores[i] : NULL);
-    if (fv >= 0) marca_formato((FormatoMarca)fv, r.x + 30, r.y + 26, 44, 1, 1, 1, foco ? 0.9f : 0.6f);
+    if (fv >= 0) { float mc = nfE && foco ? 0.067f : 1.0f; marca_formato((FormatoMarca)fv, r.x + 30, r.y + 26, 44, mc, mc, mc, foco ? 0.9f : 0.6f); }
     else {
       float textoX = r.x + 30;
       if (uxOp == AJ_ICONE_APP) {
@@ -1174,7 +1176,8 @@ static void aj2EditorEscolha(GfxRect m) {
       }
       int indisp = uxOp == AJ_TEX_MB && texAcima(i);
       TxtLinha l = ajTxtC(TXT_V2_ROT, t, lw - 210 - (textoX - r.x));
-      txt_desenhar_alpha(l, textoX, r.y + (96 - l.h) * 0.5f, indisp ? 0.4f : foco ? 1.0f : 0.88f);
+      if (nfE && foco) txt_desenhar_tom(l, textoX, r.y + (96 - l.h) * 0.5f, 0.067f, 0.067f, 0.067f, 1.0f);
+      else txt_desenhar_alpha(l, textoX, r.y + (96 - l.h) * 0.5f, indisp ? 0.4f : foco ? 1.0f : 0.88f);
       if (indisp) {
         char mot[96];
         TxtLinha m;
@@ -1188,8 +1191,13 @@ static void aj2EditorEscolha(GfxRect m) {
     if (uxOp!=AJ_GUIA_CATEGORIAS && i == uxOriginal && uxOp!=AJ_IPTV_ACOES && uxOp!=AJ_IPTV_EXCLUIR && (!ajIptvGerenciador(uxOp) || ajIptvDoTipo(ajIptvTipo(uxOp),i)==iptv_conta_indice())) {
       TxtLinha s = ajTxt(TXT_V2_28, "Salvo");
       float sx = r.x + r.w - 30 - s.w;
-      txt_desenhar_alpha(s, sx, r.y + (96 - s.h) * 0.5f, 0.55f);
-      ajIcone("aj_check", sx - 12 - 26, r.y + 35, 26, 0.55f);
+      if (nfE && foco) {
+        txt_desenhar_tom(s, sx, r.y + (96 - s.h) * 0.5f, 0.067f, 0.067f, 0.067f, 0.7f);
+        gfx_icone((GfxRect){ sx - 12 - 26, r.y + 35, 26, 26 }, "aj_check", 0.067f, 0.067f, 0.067f, 0.7f);
+      } else {
+        txt_desenhar_alpha(s, sx, r.y + (96 - s.h) * 0.5f, 0.55f);
+        ajIcone("aj_check", sx - 12 - 26, r.y + 35, 26, 0.55f);
+      }
     }
     y += passo;
   }
@@ -1206,7 +1214,14 @@ static int aj2EditorPainel(void) {
 }
 static void aj2DesenharEditor(void) {
   GfxRect m = aj2EditorR();
-  ajIlhaMiolo(m, 40, 0.88f);
+  if (nfaAtiva()) {
+    float ant = gfx_escala();
+    gfx_escala_sair(1.0f);
+    gfx_cor((GfxRect){ 0, 0, 1920.0f, 1080.0f }, 0.0f, 0, 0, 0, 0.72f);
+    gfx_escala_sair(ant);
+    gfx_cor(m, 32.0f / (m.h * ant), 26 / 255.0f, 26 / 255.0f, 26 / 255.0f, 1.0f);
+    gfx_anel(m, 32.0f / (m.h * ant), 2.0f / ant, 51 / 255.0f, 51 / 255.0f, 51 / 255.0f, 1.0f);
+  } else ajIlhaMiolo(m, 40, 0.88f);
   if (OPCOES[uxOp].tipo == OP_NUMERO) aj2EditorNumero(m);
   else aj2EditorEscolha(m);
 }
@@ -1363,8 +1378,10 @@ static int ajInlineAtivo(int modal, const Aj2Pose *p) {
          p->lA > 0.997f && fabsf(p->lS - 1.0f) < 0.002f && fabsf(p->lDx) < 0.5f;
 }
 #endif
+#include "ajustes_ux_notflix.inc"
 static void ajDesenharTela(void) {
   int modal = ajModalAberto();
+  int nfa = nfaAtiva();
   Aj2Pose p = aj2PoseAgora();
   float g0;
 #ifdef NV_TOUCH_UI
@@ -1386,11 +1403,12 @@ static void ajDesenharTela(void) {
 #endif
   if (modal) gfx_opacidade_grupo = 0.16f;
   g0 = gfx_opacidade_grupo;
-  aj2DesenharMenu(&p);
-  if (p.rA > 0.003f) aj2DesenharGrade(p.rA);
-  if (p.rA < 0.997f && uxIndice >= 1) aj2DesenharPagina(1.0f - p.rA);
+  if (nfa) nfaPagina(1.0f);
+  if (!nfa) aj2DesenharMenu(&p);
+  if (!nfa && p.rA > 0.003f) aj2DesenharGrade(p.rA);
+  if (!nfa && p.rA < 0.997f && uxIndice >= 1) aj2DesenharPagina(1.0f - p.rA);
   // O inspetor antes da lista: na transicao a lista desliza por cima dele.
-  if (p.iA > 0.003f && uxIndice >= 1) {
+  if (!nfa && p.iA > 0.003f && uxIndice >= 1) {
     GfxRect ir = aj2InspR();
     gfx_opacidade_grupo = g0 * p.iA;
     gfx_transformar(ir.x, ir.y, 1, p.iDx, 0);
@@ -1416,7 +1434,7 @@ static void ajDesenharTela(void) {
       ajToqueCamada();
 #endif
     }
-  if (p.lA > 0.003f && uxIndice >= 1) {
+  if (!nfa && p.lA > 0.003f && uxIndice >= 1) {
     GfxRect fr = aj2ListaR();
     float oy = p.lOy > 0 ? p.lOy : aj2GradeOrigemY(uxIndice);
     gfx_opacidade_grupo = g0 * p.lA;

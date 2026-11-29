@@ -3,6 +3,65 @@ static void guiaIrCapitulo(const char *icone);   // ajustes_ux_guia.inc
 // #339: AJ2_T_LAYOUT e o segmentado "Painel | Lista" no fim da fileira das pilulas.
 enum { AJ2_T_BUSCA = 0, AJ2_T_AV, AJ2_T_PERFIL, AJ2_T_DIF, AJ2_T_LAYOUT, AJ2_T_TOUR, AJ2_T_RESOLVER, AJ2_T_N };
 static int aj2TopoVisivel(int t) { return t >= 0 && t < AJ2_T_N && (t != AJ2_T_LAYOUT || ajLayoutSelecionavel()); }
+static int uxVoltar(SDL_Keycode k);
+static int uxOk(SDL_Keycode k);
+static void uxListarDiferencas(void);
+static const int NFA_CHIPS[] = { AJ2_T_BUSCA, AJ2_T_AV, AJ2_T_PERFIL, AJ2_T_DIF, AJ2_T_TOUR, AJ2_T_RESOLVER };
+#define NFA_NCHIP ((int)(sizeof NFA_CHIPS / sizeof NFA_CHIPS[0]))
+static int nfaAtiva(void) {
+  return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX && !ajRetrato() && !(uxIndice == 1 && !focoIndice);
+}
+static int nfaChipsN(void) {
+  int k, n = 0;
+  for (k = 0; k < NFA_NCHIP; k++) n += aj2TopoVisivel(NFA_CHIPS[k]);
+  return n;
+}
+static int nfaChipVizinho(int t, int dir) {
+  int k, p = -1;
+  for (k = 0; k < NFA_NCHIP; k++) if (NFA_CHIPS[k] == t) p = k;
+  if (p < 0) p = dir > 0 ? -1 : NFA_NCHIP;
+  for (k = p + dir; k >= 0 && k < NFA_NCHIP; k += dir) if (aj2TopoVisivel(NFA_CHIPS[k])) return NFA_CHIPS[k];
+  return -1;
+}
+static void nfaSubir(void) {
+  if (ajustes_menu_topo()) sair = 1; else pediuRelogio = 1;
+}
+static int nfaTecla(SDL_Keycode k) {
+  if (!nfaAtiva()) return 0;
+  if (uxTopo >= 0) {
+    int t = uxTopo;
+    if (k == SDLK_LEFT) { int v = nfaChipVizinho(t, -1); if (v >= 0) uxTopo = v; else { uxTopo = -1; focoIndice = 1; uxIndice = secAtual + 2; } return 1; }
+    if (k == SDLK_RIGHT) { int v = nfaChipVizinho(t, 1); if (v >= 0) uxTopo = v; return 1; }
+    if (k == SDLK_UP) { nfaSubir(); return 1; }
+    if (k == SDLK_DOWN) { uxTopo = -1; focoIndice = 0; uxIndice = secAtual + 2; return 1; }
+    if (uxVoltar(k)) { uxTopo = -1; focoIndice = 1; uxIndice = secAtual + 2; return 1; }
+    if (uxOk(k) && t == AJ2_T_DIF) { uxTopo = -1; uxListarDiferencas(); uxDifFoco = 0; uxIndice = 1; focoIndice = 0; return 1; }
+    return 0;
+  }
+  if (focoIndice) {
+    int sec = uxIndice - 2;
+    if (uxIndice < 2) return 0;
+    if (k == SDLK_RIGHT || uxOk(k)) { focoIndice = 0; uxCabLayout = 0; return 1; }
+    if (k == SDLK_LEFT) return 1;
+    if (k == SDLK_UP) {
+      if (sec > 0) { focarSecao(sec - 1); uxIndice = sec + 1; uxVeioBusca = 0; }
+      else nfaSubir();
+      return 1;
+    }
+    if (k == SDLK_DOWN) {
+      if (sec + 1 < nSecoes) { focarSecao(sec + 1); uxIndice = sec + 3; uxVeioBusca = 0; }
+      return 1;
+    }
+    return 0;
+  }
+  if (uxIndice >= 2 && k == SDLK_UP && !uxEditor) {
+    int i;
+    for (i = focoItem - 1; i > secIni[secAtual]; i--) if (focavel(i)) return 0;
+    if (nfaChipsN()) { uxTopo = nfaChipVizinho(-1, 1); focoIndice = 1; uxIndice = secAtual + 2; } else nfaSubir();
+    return 1;
+  }
+  return 0;
+}
 static int ajEmLinha(int op);
 static int ajPaleta(int op) { return op == AJ_TEMA || op == AJ_FUNDO_DIN_COR; }
 static int ajReguaMover(int op, int v, int dx, int dy);
@@ -412,6 +471,7 @@ static int uxEvento(SDL_Keycode k) {
   // primeira linha). OK troca; a Direita escolhe Lista e a Esquerda Painel (no
   // Painel, a Esquerda sai para o indice como em qualquer linha); Baixo volta
   // para a linha de onde veio, que segue a mesma.
+  if (!uxEditor && nfaTecla(k)) return 1;
   if (uxCabLayout && !focoIndice) {
     int lista = valor[AJ_LAYOUT_AJUSTES] == 1;
     if (k == SDLK_UP) { pediuRelogio = 1; return 1; }

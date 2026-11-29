@@ -112,10 +112,10 @@ static SDL_RWops     *rwFonteCam[TXT_NCAM][TXT_FAMILIA_N][TXT_NFONTES];
 // O TERCEIRO e o numeral fino do relogio da tela de descanso (PESO_FINO,
 // fonts/Montserrat-ExtraLight-Relogio.ttf, so digitos e ':'), pelo mesmo
 // caminho: um arquivo, em toda familia.
-static char           caminhoMono[3][512];
-static unsigned char *bytesMono[3];
-static size_t         tamMono[3];
-static int            monoTentada[3];
+static char           caminhoMono[4][512];
+static unsigned char *bytesMono[4];
+static size_t         tamMono[4];
+static int            monoTentada[4];
 
 // Le o arquivo inteiro para um buffer novo. NULL se nao abrir.
 static unsigned char *lerTudo(const char *caminho, size_t *tam) {
@@ -261,7 +261,7 @@ enum { PESO_REGULAR, PESO_MEDIUM, PESO_BOLD,
        PESO_MONO_R, PESO_MONO_B,
        // Numeral fino do relogio da tela de descanso (descanso.c). Sem o
        // arquivo cai no Regular da familia.
-       PESO_FINO };
+       PESO_FINO, PESO_WORD };
 static const struct { int corpo, peso; } ESTILOS[TXT_NFONTES] = {
   { NV_FT_TITULO1,  PESO_BOLD   },   // titulo do filme na tela de detalhe
   // ERA PESO_REGULAR, pelo cabecalho espacado da pagina de titulo do app da
@@ -469,6 +469,13 @@ static const struct { int corpo, peso; } ESTILOS[TXT_NFONTES] = {
   { 30, PESO_MEDIUM },
   { 44, PESO_BOLD },
   { 40, PESO_BOLD },
+  { 34, PESO_REGULAR },
+  { 36, PESO_REGULAR },
+  { 32, PESO_REGULAR },
+  { 28, PESO_REGULAR },
+  { 28, PESO_BOLD },
+  { 96, PESO_WORD },
+  { 32, PESO_REGULAR },
 };
 
 // CORPO E PESO de um estilo, para teste e diagnostico (o desenho nao usa:
@@ -787,7 +794,7 @@ static TTF_Font *importadaDe(TxtFamilia familia, TxtEstilo estilo) {
   importadasAtualizar();
   if (ui) {
     // Keep the diagnostic log's fixed-width columns aligned.
-    if (ESTILOS[estilo].peso == PESO_MONO_R || ESTILOS[estilo].peso == PESO_MONO_B) return NULL;
+    if (ESTILOS[estilo].peso == PESO_MONO_R || ESTILOS[estilo].peso == PESO_MONO_B || ESTILOS[estilo].peso == PESO_WORD) return NULL;
     if (corpo != interfaceImportada[camada][estilo].corpo) {
       const char *caminho = legfontes_caminho(slot);
       if (!caminho) return NULL;
@@ -1211,7 +1218,7 @@ static int carregarFamilia(TxtFamilia familia) {
         if (!bytesMono[m]) printf("fonte mono indisponivel: %s\n", caminhoMono[m]);
       }
       if (bytesMono[m]) { buf = bytesMono[m]; tam = tamMono[m]; }
-      else { peso = m == 1 ? PESO_BOLD : PESO_REGULAR; buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
+      else { peso = (m == 1 || m == 3) ? PESO_BOLD : PESO_REGULAR; buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
     } else { buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
     rw = SDL_RWFromConstMem(buf, (int)tam);
     fontes[familia][i] = rw
@@ -1250,7 +1257,7 @@ static void abrirEstiloCamada(TxtFamilia familia, int i) {
   if (peso >= PESO_MONO_R) {
     int m = peso - PESO_MONO_R;
     if (bytesMono[m]) { buf = bytesMono[m]; tam = tamMono[m]; }
-    else { peso = m == 1 ? PESO_BOLD : PESO_REGULAR; buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
+    else { peso = (m == 1 || m == 3) ? PESO_BOLD : PESO_REGULAR; buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
   } else { buf = bytesPeso[familia][peso]; tam = tamPeso[familia][peso]; }
   if (!buf) return;
   rw = SDL_RWFromConstMem(buf, (int)tam);
@@ -1354,6 +1361,7 @@ int txt_iniciar(const char *dirRecursos, float escala) {
   snprintf(caminhoMono[0], 512, "%sfonts/JetBrainsMonoNL-Regular.ttf", base);
   snprintf(caminhoMono[1], 512, "%sfonts/JetBrainsMonoNL-SemiBold.ttf", base);
   snprintf(caminhoMono[2], 512, "%sfonts/Montserrat-ExtraLight-Relogio.ttf", base);
+  snprintf(caminhoMono[3], 512, "%sfonts/BebasNeue-Regular.ttf", base);
 #ifdef NV_ANDROID
   // Android: nao ha LG_Display nem /usr/share/fonts. A "LG" vira Roboto do
   // sistema e a "Droid" a DroidSans (so nas versoes antigas) ou Roboto.
@@ -1494,7 +1502,7 @@ void txt_encerrar(void) {
   memset(familiaTentada, 0, sizeof familiaTentada);
   memset(avisoFallback, 0, sizeof avisoFallback);
   memset(caminhoReserva, 0, sizeof caminhoReserva);
-  for (int m = 0; m < 3; m++) { free(bytesMono[m]); bytesMono[m] = NULL; tamMono[m] = 0; monoTentada[m] = 0; }
+  for (int m = 0; m < 4; m++) { free(bytesMono[m]); bytesMono[m] = NULL; tamMono[m] = 0; monoTentada[m] = 0; }
   TTF_Quit();
 }
 
