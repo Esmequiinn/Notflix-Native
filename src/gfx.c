@@ -2452,10 +2452,17 @@ void gfx_rect_furos(GfxRect r, GLuint tex, GfxModo modo, float foco,
   memcpy(subAtual, saved, sizeof saved);
 }
 
+float gfx_raio_teto_px = -1.0f;
+static float raioTeto(GfxRect r, float raio) {
+  if (gfx_raio_teto_px < 0.0f || r.h <= 0.0f) return raio;
+  if (raio >= 0.45f && fabsf(r.w - r.h) < 1.5f) return raio;
+  return raio * r.h > gfx_raio_teto_px ? gfx_raio_teto_px / r.h : raio;
+}
 void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float parx, float pary, float raio,
               float cr, float cg, float cb, float ca) {
   int comAmb = 0, veuAmb = 0, opaco = 0, cheia, clearCor, duplo = 0;
+  if (modo == GFX_COR || modo == GFX_CARD || modo == GFX_ANEL) raio = raioTeto(r, raio);
   float din[4] = { 0.0f, 0.0f, 0.0f, 0.0f }, dinResto = -1.0f;
   if ((int)modo < 0 || (int)modo >= GFX_NMODOS) return;
   if (modo == GFX_VIDRO && !progs[modo].prog) return;   // gfx_vidro so chega aqui com o programa pronto
@@ -3363,7 +3370,8 @@ void gfx_mascara_opaca(GfxRect r, float raioPx) {
 // gfx_sombra_vazada). Na C9 do dono o miolo da ilha (0,82 tela) era a maior
 // camada MISTURADA por quadro dos Ajustes. Sem as condicoes, gfx_cor de sempre.
 void gfx_cor_painel(GfxRect r, float raio, float cr, float cg, float cb, float ca) {
-  GfxRect r0 = r;   // gfx_cor/gfx_rect aplicam a transformacao e a escala sozinhos
+  GfxRect r0 = r;
+  raio = raioTeto(r, raio);   // gfx_cor/gfx_rect aplicam a transformacao e a escala sozinhos
   float m, sub[4], ex, ey, area, x0, y0, x1, y1;
   int sx0, sy0, sx1, sy1;
   if (r.w <= 0.0f || r.h <= 0.0f) return;
@@ -3421,6 +3429,7 @@ void gfx_cor_painel(GfxRect r, float raio, float cr, float cg, float cb, float c
 void gfx_anel(GfxRect r, float raio, float esp,
               float cr, float cg, float cb, float ca) {
   if (r.h <= 0.0f || esp <= 0.0f) return;
+  raio = raioTeto(r, raio);
   // A ring has no fill: past max(corner, stroke) + 2 px inside the rect the
   // shader writes alpha 0. Large rings draw only the four border strips (same
   // rect, other uSub, so each fragment is identical to the whole draw). Only

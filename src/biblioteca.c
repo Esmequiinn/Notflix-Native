@@ -84,6 +84,7 @@
 #include "layout.h"
 #include "segurar.h"
 #include "ajustes.h"
+#include "idiomacod.h"
 #include "nlanc.h"
 #include "ctxmenu.h"
 #define NV_TXT_TELA   // NV_TELA_W/H = tela virtual da escala de texto (escala.h)
@@ -2262,7 +2263,9 @@ static void desenhaLinhaLista(const LstLista *l, float y, float f, float a) {
 // onde esta, nao o nome do app.
 static void desenhaCabecalho(void) {
   char caminho[260];
-  const char *tit = "Biblioteca";
+  const char *tit = ajustes_home_layout() == HOME_LAYOUT_NOTFLIX
+                    ? (ajustes_idioma() == IDIOMA_PT ? "Minha lista" : ajustes_idioma() == IDIOMA_ES ? "Mi lista" : "My List")
+                    : "Biblioteca";
   if (temAberta) {
     snprintf(caminho, sizeof caminho, "%s  ›  %s", i18n("Listas"), aberta.titulo);
     tit = caminho;
@@ -2597,4 +2600,4 @@ static void biblioteca_desenhar_(Uint32 agora) {
 // de texto; o corpo mede NV_TELA_W/H na tela virtual dela.
 void biblioteca_evento(const SDL_Event *e) { TXT_INI(); biblioteca_evento_(e); TXT_FIM(); }
 void biblioteca_atualizar(float dt, Uint32 agora) { TXT_INI(); biblioteca_atualizar_(dt, agora); TXT_FIM(); }
-void biblioteca_desenhar(Uint32 agora) { TXT_INI(); biblioteca_desenhar_(agora); TXT_FIM(); }
+void biblioteca_desenhar(Uint32 agora) { float teto; ajustes_ui_notflix_ini(&teto); TXT_INI(); biblioteca_desenhar_(agora); TXT_FIM(); ajustes_ui_notflix_fim(teto); }

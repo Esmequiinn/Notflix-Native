@@ -2192,6 +2192,18 @@ static void ajDesenharPlugins(const AjPluginsVista *v) {
 // --- KIT DAS ILHAS PARA AS TELAS VIZINHAS (diagnostico.c, livetvdiag.c) -----------
 // As mesmas pecas de Ajustes, para o diagnostico, o teste de velocidade e o
 // diagnostico da Live TV ornarem com a tela de onde saem. Ver ajustes.h.
+void ajustes_ui_notflix_ini(float *teto) {
+  *teto = gfx_raio_teto_px;
+  if (ajustes_home_layout() != HOME_LAYOUT_NOTFLIX) return;
+  gfx_cor((GfxRect){ 0, 0, NV_TELA_W, NV_TELA_H }, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f);
+  gfx_transformar(NV_TELA_W * 0.5f, NV_TELA_H, 1.0f - 96.0f / 1080.0f, 0.0f, 0.0f);
+  gfx_raio_teto_px = 0.0f;
+}
+void ajustes_ui_notflix_fim(float teto) {
+  if (ajustes_home_layout() != HOME_LAYOUT_NOTFLIX) return;
+  gfx_raio_teto_px = teto;
+  gfx_sem_transformar();
+}
 void ajustes_ui_fundo(void) { ajFundo(); }
 void ajustes_ui_arte(int n) { ajArteFundoN = n; }
 void ajustes_ui_ilha(GfxRect r, float raioPx, int modal) { ajIlha(r, raioPx, 1, modal); }

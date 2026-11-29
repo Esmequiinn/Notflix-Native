@@ -612,6 +612,7 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
               float cr, float cg, float cb, float ca);
 
 // Atalhos legiveis para os casos comuns.
+extern float gfx_raio_teto_px;
 void gfx_cor(GfxRect r, float raio, float cr, float cg, float cb, float ca);
 // Multiplicador de COR (nao de alfa) aplicado a GFX_COR/TEXTO/ANEL/MARCA: o brilho
 // da interface do player (esmaecer.h). 1 = sem efeito; quem muda restaura.

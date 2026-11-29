@@ -3167,7 +3167,7 @@ static void desenharNaEscala(Uint32 agora) {
   // ele mora na pilula da barra.
   if (!menu_pilula_titulo())
     txC1(agColunaUnica() ? TXT_TITULO2 : TXT_ILHA_TITULO,
-         agColunaUnica() ? 57 : 40, i18n("Agenda"), AG_INK, L.x0, P(agColunaUnica() ? 44 : 56),
+         agColunaUnica() ? 57 : 40, (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX ? (ajustes_idioma() == IDIOMA_PT ? "Calendário" : ajustes_idioma() == IDIOMA_ES ? "Calendario" : "Calendar") : i18n("Agenda")), AG_INK, L.x0, P(agColunaUnica() ? 44 : 56),
          agColunaUnica() ? agTelefonePx(52) : 40.0f,
          agColunaUnica() ? L.pnW : L.artW, 1.0f);
 
@@ -3228,9 +3228,12 @@ void agendaui_desenhar(Uint32 agora) {
 #ifdef NV_TOUCH_UI
   toqueAgenda.offset = toqueNoticia.offset = toqueCalendario.offset = toqueManchetes.offset = toqueModal.offset = NULL;
 #endif
-  AG_ESC_INI();
-  desenharNaEscala(agora);
-  AG_ESC_FIM();
+  { float teto;
+    ajustes_ui_notflix_ini(&teto);
+    AG_ESC_INI();
+    desenharNaEscala(agora);
+    AG_ESC_FIM();
+    ajustes_ui_notflix_fim(teto); }
 }
 
 

@@ -298,6 +298,10 @@ static const char *ajFundoArte(void) {
 // caminho do Frost do app (fundo_desenhar_modo): a luz assada no canal, sem
 // fosco a mais, e as mesmas quedas nos niveis de GPU menores.
 static void ajFundo(void) {
+  if (ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) {
+    gfx_cor((GfxRect){ 0, 0, NV_VTELA_W, NV_VTELA_H }, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f);
+    return;
+  }
   fundo_desenhar_modo(FUNDO_FROST, (GfxRect){ 0, 0, NV_VTELA_W, NV_VTELA_H }, 0.0f, ajFundoArte(), 1.0f);
 }
 static void ajFundoPagina(void) {

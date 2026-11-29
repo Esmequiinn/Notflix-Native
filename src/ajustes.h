@@ -389,6 +389,8 @@ void  ajustes_voltar_de_lista(int plugins);
 // KIT DAS ILHAS (Glass UI) para as telas que saem de Ajustes: diagnostico,
 // teste de velocidade e diagnostico da Live TV. Mesmo material e mesmas pecas
 // da tela de Ajustes (ajustes_ux_ilha.inc).
+void  ajustes_ui_notflix_ini(float *teto);
+void  ajustes_ui_notflix_fim(float teto);
 void  ajustes_ui_fundo(void);                                  // arte + veu
 void  ajustes_ui_arte(int n);   // amostra atras da tela sem catalogo (capturas)
 void  ajustes_ui_ilha(GfxRect r, float raioPx, int modal);     // miolo, luz, sombra
