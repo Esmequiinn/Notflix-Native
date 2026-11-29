@@ -3015,20 +3015,13 @@ int ajustes_idioma_ingles(void)       { return ajustes_idioma() == IDIOMA_EN; }
 static int temaEhDinamico(int v) {
   return v >= 0 && v < AJ_N_TEMAS_OPC && v >= AJ_N_TEMAS && !TEMA_ACENTO[v].fam;
 }
-static int temaDinamico(void) { return temaEhDinamico(valor[AJ_TEMA]); }
+static int temaDinamico(void) { return temaEhDinamico(0); }
 // LOCAL = nao existe no app web: os dinamicos e os seis fixos de 03/10. Nao
 // sobe para a conta e a conta nao o desfaz (ajustes_aplicar_blob,
 // ajustes_mesclar_blob).
-static int temaLocal(void) { return valor[AJ_TEMA] >= AJ_N_TEMAS && valor[AJ_TEMA] < AJ_N_TEMAS_OPC; }
+static int temaLocal(void) { return 0 >= AJ_N_TEMAS && 0 < AJ_N_TEMAS_OPC; }
 int ajustes_cor_viva(void) {
-  if (SEGURO) return CORVIVA_DESLIGADA;   // qualquer tema dinamico: a cor viva anima a arte inteira
-  return valor[AJ_TEMA] == AJ_TEMA_DINAMICA   ? (valor[AJ_ARTE_TOM] == 1 ? CORVIVA_SIMPLES_CLARO : CORVIVA_SIMPLES)
-       : valor[AJ_TEMA] == AJ_TEMA_ESTILIZADA ? CORVIVA_SIMPLES   // so ate o arranque migrar
-       : valor[AJ_TEMA] == AJ_TEMA_GRADIENTE  ? CORVIVA_GRADIENTE
-       : valor[AJ_TEMA] == AJ_TEMA_IMERSIVA   ? CORVIVA_IMERSIVA
-       : valor[AJ_TEMA] == AJ_TEMA_TEXTURA    ? CORVIVA_TEXTURA
-       : valor[AJ_TEMA] == AJ_TEMA_TEXTURA_SUTIL ? CORVIVA_TEXTURA_SUTIL
-       : CORVIVA_DESLIGADA;
+  return CORVIVA_DESLIGADA;
 }
 int ajustes_cor_logo(void) { return lig(AJ_COR_LOGO); }
 // Lida por todo desenho de painel/pilula/foco (uma comparacao): so o visual
@@ -3414,7 +3407,7 @@ void ajustes_definir_p2p_ligado(int ligado) { int a = valor[AJ_P2P_LIGADO]; valo
 // quadro (o laco principal anima uma vez; aqui so se copia). ~43 arquivos
 // chamam esta funcao, varias vezes por quadro: nenhuma conta mora aqui.
 void ajustes_acento(float *r, float *g, float *b) {
-  int i = valor[AJ_TEMA];
+  int i = 0;
   if (SEGURO && temaDinamico()) i = 0;    // sem cor viva, o realce fixo padrao
   else if (temaDinamico()) { corviva_acento(r, g, b); return; }
   if (i < 0 || i >= AJ_N_TEMAS_OPC || !TEMA_ACENTO[i].fam) i = 0;   // arquivo de outra versao: branco
@@ -3432,13 +3425,13 @@ static const CorvivaTokens *tokensVivos(void) {
   return &t;
 }
 static int temaFixoAtual(void) {
-  int i = valor[AJ_TEMA];
+  int i = 0;
   if (SEGURO && temaDinamico()) return 0;
   if (temaDinamico()) return -1;
   return (i < 0 || i >= AJ_N_TEMAS_OPC || !TEMA_ACENTO[i].fam) ? 0 : i;
 }
 static int texturaAtiva(void) {
-  return !SEGURO && (valor[AJ_TEMA] == AJ_TEMA_TEXTURA || valor[AJ_TEMA] == AJ_TEMA_TEXTURA_SUTIL) &&
+  return !SEGURO && (0 == AJ_TEMA_TEXTURA || 0 == AJ_TEMA_TEXTURA_SUTIL) &&
          nv_textura_viva.ok;
 }
 

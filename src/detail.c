@@ -84,6 +84,7 @@ static TituloTempo detalheTempo;
 #include "notasui.h"
 #include "musica.h"
 #include "musicaui.h"
+#include "logoapp.h"
 #include "qrtex.h"
 #include <stdio.h>
 #include <string.h>
@@ -726,10 +727,22 @@ static const int ORDEM_SERIE[] = {
   SEC_RELACIONADOS, SEC_AUD_RADAR, SEC_AUD_DIGITAL, SEC_NOTAS_EP,
   SEC_TRAILERS, SEC_COLECAO, SEC_MUSICAS, SEC_COMENTARIOS,
   SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES };
+static const int ORDEM_FILME_NF[] = {
+  SEC_TEMPORADAS, SEC_EPISODIOS, SEC_RELACIONADOS, SEC_ABAS_INFO, SEC_ELENCO, SEC_COLECAO,
+  SEC_NOTAS, SEC_AUD_ARCO, SEC_AUD_RADAR, SEC_AUD_DIGITAL, SEC_NOTAS_EP,
+  SEC_TRAILERS, SEC_MUSICAS, SEC_COMENTARIOS,
+  SEC_ESTUDIOS, SEC_FRASES, SEC_DETALHES, SEC_PROGTEMP };
+enum { NFD_PLAY, NFD_INICIO, NFD_EPIS, NFD_SIMIL, NFD_TRAILER, NFD_FONTES, NFD_LISTA, NFD_VISTO, NFD_N };
+static int nfdAtivo(void);
+static int nfdSecaoOculta(int r);
+static int nfdTecla(SDL_Keycode k);
+static void nfdExecutar(int pos, Uint32 dur);
+static void nfdHero(float a, float desloc);
+static void nfdFundo(float aEntrada);
 #define N_ORDEM ((int)(sizeof ORDEM_FILME / sizeof ORDEM_FILME[0]))
 #define SEC_NUMEROS SEC_AUD_ARCO
 static int ehSerie(void);
-static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : ORDEM_FILME; }
+static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : nfdAtivo() ? ORDEM_FILME_NF : ORDEM_FILME; }
 // Definida adiante, junto do resto das consultas ao catalogo; declarada aqui
 // porque recalcularLayout, cabecalhoDe e nAvaliaveis, todas acima dela,
 // precisam separar serie de filme.
@@ -1209,7 +1222,7 @@ static void recalcularLayout(void) {
   { float y = ANC(NV_DETF_HERO_FIM);
     for (int o = 0; o < N_ORDEM; o++) {
       float h;
-      r = ORDEM_FILME[o];
+      r = ordemSecoes()[o];
       topoSec[r] = conteudoSec[r] = y;
       alvoSec[r] = NV_DETP_ALVO_FILEIRA;
       // Secao ausente nao ocupa altura — salvo o ELENCO enquanto o meta do
@@ -2372,6 +2385,7 @@ static int posTemp(int c)   { return c - 1; }
 
 static int secaoN(int r) {
   const CatItem *ci = cat_item(idx);
+  if (nfdSecaoOculta(r)) return 0;
   switch (r) {
     case SEC_TEMPORADAS:
       // Filme nao tem temporada: a fileira SOME em vez de mostrar abas que nao
@@ -3127,6 +3141,7 @@ static void detail_evento_(const SDL_Event *e) {
       // O botao do olho caia no `else` e abria a folha de FONTES — ele nunca
       // marcou nada, apesar do icone. Agora tem pedido proprio.
       int acao = acaoEm(botao);
+      if (nfdAtivo()) { nfdExecutar(botao, dur); return; }
       if (acao == ACAO_PRIMARIO) {
         if (dur >= NV_HOLD_MS) pedFontes = 1; else pedReproduzir = 1;
 
@@ -3336,6 +3351,10 @@ static void detail_evento_(const SDL_Event *e) {
     return;
   }
   if (nivel == 0) {
+    if (nfdAtivo() && !focoAmigos) {
+      if (nfdTecla(k)) return;
+      if (k != SDLK_DOWN) return;
+    }
     // Up opens the existing rating card; rated titles can edit their stars.
     // CIMA na ilha de amigos volta ao botao em que estava; BAIXO entra nas secoes;
     // ESQUERDA pede o menu lateral como o primeiro botao.
@@ -7955,7 +7974,7 @@ static void reacaoPendente(float s) {
               !detmais_aberto() &&
               !episodios_menu_aberto() && trocaarte_visivel() < 0.005f;
   if (!livre && !reacao_aberta()) return;
-  reacao_detalhe_dica(cat_item(idx), livre ? s : 0.0f);
+  if (!nfdAtivo()) reacao_detalhe_dica(cat_item(idx), livre ? s : 0.0f);
 }
 
 // O FUNDO DA PAGINA DO TITULO, inteiro, numa funcao so.
@@ -8040,6 +8059,7 @@ static void detalheFundo(float s) {
   int comTrailer = trailerFade > 0.005f && trailer_aberto() && !trailer_cheia();
   // Backdrop em tela cheia: pede o teto de 1920.
   GLuint tex = arte ? tex_obter_hero(arte) : 0;
+  if (nfdAtivo() && !comTrailer) { nfdFundo(aEntrada); return; }
   if (pg > 0.01f && !detail_cobre_tela()) {
     GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
     gfx_cor(tela, 0.0f, NV_COR_FUNDO_R, NV_COR_FUNDO_G, NV_COR_FUNDO_B, pg);
@@ -8082,6 +8102,8 @@ static void detalheFundo(float s) {
 
 // A ILHA "MAIS OPCOES" por cima da pagina, ancorada no "..." onde ele foi
 // desenhado neste quadro. Rolou a pagina (nivel 1) com ela fechando: some.
+#include "detail_notflix.inc"
+
 static void maisDesenhar(void) {
   if (detmais_aberto() && nivel != 0) detmais_fechar();
   detmais_desenhar(maisAncora, 1.0f - trocaarte_visivel());
@@ -8167,10 +8189,12 @@ static void detail_desenhar_(Uint32 agora) {
           dyCar = -CAR_TEXTO_SOBE * carTxt;
           aCar = anim_clamp(1.0f - fabsf(carOff - (float)carAplicado) * 4.0f, 0.0f, 1.0f);
         }
-        heroWeb(a2 * k * f * aCar, -scrollY + (1.0f - a2) * NV_TELA_H * 0.05f + c * NV_CINEMA_DESCE + dyCar);
+        if (nfdAtivo()) nfdHero(a2 * k * f * aCar, -scrollY + (1.0f - a2) * NV_TELA_H * 0.05f + c * NV_CINEMA_DESCE + dyCar);
+        else heroWeb(a2 * k * f * aCar, -scrollY + (1.0f - a2) * NV_TELA_H * 0.05f + c * NV_CINEMA_DESCE + dyCar);
         heroDx = 0.0f;
       } else {
-        heroWeb(NV_TXTGATE_AQUECER, -scrollY + NV_TELA_H * 0.05f);
+        if (nfdAtivo()) nfdHero(NV_TXTGATE_AQUECER, -scrollY + NV_TELA_H * 0.05f);
+        else heroWeb(NV_TXTGATE_AQUECER, -scrollY + NV_TELA_H * 0.05f);
         textogate_passo(&gateHero, txt_pendentes - pend0,
                         SDL_GetTicks());
       } }
