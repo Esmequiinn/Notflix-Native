@@ -339,6 +339,7 @@ static int   botao = PLR_PLAY;
 // dos botoes porque nao e um botao — o OK nela nao 'aperta' nada, e o
 // ESQUERDA/DIREITA muda de significado (procura, em vez de trocar de foco).
 static int   barraFoco = 0;
+static int   nfTop = -1;
 static int   visivel = 0;          // alvo dos controles (1 = em pe)
 static float anim = 0.0f;          // 0..1 seguindo `visivel`, por mola
 // SO A BARRA (#128). A busca que comeca com os controles escondidos (#121)
@@ -3743,7 +3744,7 @@ static void acordar(void) { abrecine_acordou(&cine, player_carregando()); visive
 // Tira os controles da frente (BAIXO na fileira, CIMA no topo, #305). Nao
 // chama acordar(): isso os recolocaria no mesmo evento e o comando pareceria
 // quebrado. O proximo toque direcional os revela de novo.
-static void esconderControles(void) { barraFoco = 0; visivel = 0; ultimoInput = SDL_GetTicks(); }
+static void esconderControles(void) { barraFoco = 0; nfTop = -1; visivel = 0; ultimoInput = SDL_GetTicks(); }
 
 // AS DUAS LINHAS DO CANAL no OSD: "AGORA hh:mm–hh:mm · titulo" e "A SEGUIR
 // hh:mm · titulo", da grade EPG. Sem grade real o canal se mostra como
@@ -4236,6 +4237,8 @@ static int ativarBotao(int i, int repetiu) {
   return 1;
 }
 
+static int nfPl(void);
+static int nfTecla(SDL_Keycode k, int rep);
 void player_evento(const SDL_Event *e) {
   // QUALQUER ENTRADA E ATIVIDADE, antes de qualquer return: tecla, clique ou roda
   // do Magic Remote/mouse, toque e botoes do controle. O painel de pausa so sobe
@@ -4488,6 +4491,7 @@ void player_evento(const SDL_Event *e) {
     // do botao de pular nao ha nada. Esquerda/direita: nada ao lado.
     else { acordar(); return; }
   }
+  if (nfPl() && nfTecla(k, e->key.repeat)) return;
   if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
     // Na barra o OK pausa/retoma: e o que sobra de util, ja que a barra nao
     // tem acao propria no web.
@@ -5131,7 +5135,7 @@ void player_atualizar(float dt, Uint32 agora) {
                    // "comeca pausado" do Dolby Vision em MKV (video_iniciando).
                    !video_iniciando() && !dvtela_visivel() &&
                    !episodios_aberto() && !stream_folha_aberta() &&
-                   !faixas_aberta() && !player_janela_proximo(0) && !posplay_visivel();
+                   !faixas_aberta() && !player_janela_proximo(0) && !posplay_visivel() && !nfPl();
     pausao_atualizar(dt, agora, podeSubir,
                    idxAtual(), item() ? item()->imdb : "", epT, epE, linhaEp,
                    podeSubir && ajustes_pausa_overlay() ? sinopseEpisodioAtual() : "");
@@ -6378,6 +6382,8 @@ static void capaReabertura(GfxRect furo, const CatItem *c, Uint32 agora) {
 }
 #endif
 
+#include "player_notflix.inc"
+
 void player_desenhar(Uint32 agora) {
   if (!aberto) return;
   const CatItem *c = item();
@@ -6561,7 +6567,7 @@ void player_desenhar(Uint32 agora) {
       else if (player_com_video() && !erroFonte && !saindo && !ehCanal())
         gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, abrindoFundo);
     }
-    if (!quadroMorno && abrecine_cinema(&cine) && !(dvtela_visivel() && dvtela_variante() == DVT_VAR_DETALHADA)) desenharCinema(agora, c, furar); }
+    if (!nfPl() && !quadroMorno && abrecine_cinema(&cine) && !(dvtela_visivel() && dvtela_variante() == DVT_VAR_DETALHADA)) desenharCinema(agora, c, furar); }
   // Uma abertura NOVA (a anterior acabou, ou o player reabriu): volta ao compacto
   // e zera o relogio. Ao acabar, o estado fica como esta para o cartao sair com o
   // mesmo conteudo (a saida e a da ilha, plrilha.c).
@@ -6609,6 +6615,8 @@ void player_desenhar(Uint32 agora) {
     else snprintf(lin, sizeof lin, "%s", i18n("Sintonizando…"));
     pd.texto = lin; pd.respira = 1; pd.semFim = 1; pd.aberta = 1;
     plrilha_pedir(&pd);
+  } else if (nfPl() && player_carregando() && !erroFonte && !stream_folha_aberta() && stream_folha_anim() < 0.05f) {
+    nfCarregando(agora);
   } else if (player_carregando() && !stream_folha_aberta() && stream_folha_anim() < 0.05f &&
              // A TELA DO DOLBY VISION substitui o cartao: sem ela, o caminho do
              // DV mostrava "Abrindo fonte" DUAS vezes (a TV e depois o demux).
@@ -6636,6 +6644,9 @@ void player_desenhar(Uint32 agora) {
   // Agora so os pontos, cada um com a sombra suave propria (plrui_anel_solto).
   // Com o veu da Cinema ainda na tela o trilho dela ja e o sinal (dono, 11/10:
   // o anel por cima do logo ficava feio).
+  else if (nfPl() && comVideo && !erroFonte && !saindo && video_bufferando_ms() >= 600) {
+    nfBuffer(agora);
+  }
   else if (comVideo && !erroFonte && !saindo && video_bufferando_ms() >= 600 && cine.veu <= 0.01f) {
     ESCALA_INI();
     plrui_anel_solto(NV_VTELA_W * 0.5f, NV_VTELA_H * 0.5f, 56.0f, agora, entrada);
@@ -6916,6 +6927,7 @@ void player_desenhar(Uint32 agora) {
     }
     return;
   }
+  if (nfPl()) { desenharLegendaExterna(); nfOsd(agora, a, c); return; }
   if (a <= 0.005f) {
     // O chrome pode estar completamente recolhido enquanto a legenda ainda
     // e conteudo do filme. Desenha-la antes do retorno preserva ASS/SRT/VTT

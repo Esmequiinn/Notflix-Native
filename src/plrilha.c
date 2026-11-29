@@ -158,7 +158,8 @@ static void horaAgora(char *h, size_t n, char *fim, size_t nf) {
   localtime_r(&t, &lt);
   hora_tela(h, n, &lt);
   fim[0] = 0;
-  if (falta >= 0.0) relogio_fim_ilha(fim, nf, t, falta);
+  h[0] = 0;
+  (void)nf;
 }
 
 static float montar(const PlrIlhaPedido *p, Linha *L) {
@@ -178,7 +179,7 @@ static float montar(const PlrIlhaPedido *p, Linha *L) {
     w += (float)L->txt.w + 12.0f;
   }
   if (p && p->pontos > 0) w += 4.0f + p->pontos * 8.0f + (p->pontos - 1) * 7.0f + 12.0f;
-  if (L->temTxt || (p && p->pontos > 0)) w += 1.0f + 12.0f;   // separador
+  if ((L->temTxt || (p && p->pontos > 0)) && L->hora.w > 0) w += 1.0f + 12.0f;
   w += (float)L->hora.w;
   if (L->temFim) {
     L->fim = txt_linha(TXT_G19M, fim, 243, 242, 239, 153);
@@ -237,7 +238,7 @@ static void desenharLinha(const PlrIlhaPedido *p, const Linha *L, float x, float
     }
     x += 12.0f - 7.0f;
   }
-  if (L->temTxt || (p && p->pontos > 0)) { plrui_sep(x, yc, a); x += 1.0f + 12.0f; }
+  if ((L->temTxt || (p && p->pontos > 0)) && L->hora.w > 0) { plrui_sep(x, yc, a); x += 1.0f + 12.0f; }
   txt_desenhar_alpha(L->hora, x, yc - (float)L->hora.h * 0.5f, a);
   x += (float)L->hora.w;
   if (L->temFim) {
