@@ -12,8 +12,7 @@
 #define NF_GAP        14.0f
 #define NF_TIT_H      42.0f
 #define NF_PAD        16.0f
-#define NF_INFO_H     176.0f
-#define NF_ROW_GAP    40.0f
+#define NF_ROW_GAP    30.0f
 #define NF_PEEK       26.0f
 #define NF_RAIO_PX    4.0f
 #define NF_BG_R       (11.0f / 255.0f)
@@ -75,8 +74,13 @@ static int nfExpande(int r) {
   return !nfFileiraColecao(r) && fileiras[r].tipo != FILEIRA_SOCIAL;
 }
 
+static float nfInfoH(int r) {
+  if (!nfExpande(r)) return 0.0f;
+  return nfFileiraContinuar(r) ? 92.0f : 158.0f;
+}
+
 static float nfAlturaFileira(int r, int ativa) {
-  return NF_TIT_H + NF_PAD + nfCartaoH(r) + NF_PAD + (ativa ? NF_INFO_H : 0.0f) + NF_ROW_GAP;
+  return NF_TIT_H + NF_PAD + nfCartaoH(r) + NF_PAD + (ativa ? nfInfoH(r) : 0.0f) + NF_ROW_GAP;
 }
 
 static void nfTipo(const CatItem *ci, char *dst, size_t n) {
