@@ -1112,6 +1112,25 @@ static void heroMontarSet(void) {
     }
     if (heroSetN) return;
   }
+  if (nfAtivo()) {
+    int r, k, rodada;
+    for (rodada = 0; rodada < 4 && heroSetN < HOME_HERO_LISTA; rodada++)
+      for (r = 0; r < nFileiras && heroSetN < HOME_HERO_LISTA; r++) {
+        const Fileira *f = &fileiras[r];
+        if (f->tipo == FILEIRA_CATALOGOS || f->tipo == FILEIRA_SOCIAL || f->tipo == FILEIRA_CONTINUE ||
+            f->tipo == FILEIRA_RETORNO || !strcmp(f->chave, "continue_watching")) continue;
+        if (f->catTipo[0] && strcmp(f->catTipo, "movie") && strcmp(f->catTipo, "series")) continue;
+        for (k = rodada * 2; k < rodada * 2 + 2 && k < f->n && heroSetN < HOME_HERO_LISTA; k++) {
+          int idx = fileiraItemIndice(f, k), j, dup = 0;
+          const CatItem *ci = idx >= 0 && idx < cat_n() ? cat_item(idx) : NULL;
+          if (!ci || filmeVistoOculto(ci) || !ci->titulo[0]) continue;
+          if (strcmp(ci->tipo, "movie") && strcmp(ci->tipo, "series")) continue;
+          for (j = 0; j < heroSetN; j++) if (heroSet[j] == idx) dup = 1;
+          if (!dup) heroSet[heroSetN++] = idx;
+        }
+      }
+    if (heroSetN) return;
+  }
   for (i = 0; i < total && heroSetN < HOME_HERO_LISTA; i++)
     if (!filmeVistoOculto(cat_item(i))) heroSet[heroSetN++] = i;
 }

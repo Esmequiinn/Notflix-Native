@@ -7,8 +7,8 @@
 #define NF_CARD_W     328.0f
 #define NF_CARD_H     485.0f
 #define NF_EXP_W      862.0f
-#define NF_COL_W      496.0f
-#define NF_COL_H      280.0f
+#define NF_COL_W      384.0f
+#define NF_COL_H      216.0f
 #define NF_GAP        14.0f
 #define NF_TIT_H      42.0f
 #define NF_PAD        16.0f
@@ -199,16 +199,6 @@ static void nfLogo(const CatItem *ci, float x, float yBase, float maxW, float ma
   gfx_rect((GfxRect){ x, yBase - h, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a);
 }
 
-static void nfMarcaN(float x, float y, float h, float a) {
-  const char *cam = logoapp_caminho(LOGO_NOVO, LOGO_F_SIMBOLO);
-  GLuint t = cam && cam[0] ? tex_obter_larg(cam, h) : 0;
-  float asp;
-  if (!t) return;
-  asp = tex_aspecto(cam);
-  if (asp <= 0.0f) asp = 1.0f;
-  gfx_tex_aspect_atual = 0.0f;
-  gfx_rect((GfxRect){ x, y, h * asp, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a);
-}
 
 static void nfPublicar(int idx, GfxRect r, const char *arte, float u) {
   const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
@@ -260,6 +250,31 @@ static void nfBotao(float x, float y, const char *rot, int primario, int sel, in
   if (w) *w = bw;
 }
 
+static void nfWordmark(float x, float y, float h, float a) {
+  const char *cam = logoapp_caminho(LOGO_NOVO, LOGO_F_HORIZONTAL);
+  GLuint t = cam && cam[0] ? tex_obter_larg(cam, h * 4.0f) : 0;
+  float asp;
+  if (!t) return;
+  asp = tex_aspecto(cam);
+  if (asp <= 0.0f) asp = 3.5f;
+  gfx_tex_aspect_atual = 0.0f;
+  gfx_rect((GfxRect){ x, y, h * asp, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a);
+}
+
+static void nfHeroArte(GfxRect r, const char *cam, GLuint t, float a) {
+  if (!t || a <= 0.004f) return;
+  gfx_recorte(r.x, r.y < 0.0f ? 0.0f : r.y, r.w, r.y < 0.0f ? r.h + r.y : r.h);
+  nfArte((GfxRect){ r.x, r.y - (NF_H - r.h) * 0.2f, r.w, NF_H }, cam, t, 0.0f, a);
+  gfx_sem_recorte();
+}
+
+static void nfFatos(const CatItem *ci, char *dst, size_t n) {
+  char ano[8], dur[32];
+  nfAno(ci, ano, sizeof ano);
+  nfDuracao(ci, dur, sizeof dur);
+  snprintf(dst, n, "%s%s%s", ano, ano[0] && dur[0] ? " \xc2\xb7 " : "", dur);
+}
+
 static void nfDesenharHero(float y0, float dt, Uint32 agora, float u) {
   GfxRect r = { 0.0f, y0, NF_W, NF_HERO_H };
   const CatItem *ci = cat_item_exato(heroAtual);
@@ -268,50 +283,66 @@ static void nfDesenharHero(float y0, float dt, Uint32 agora, float u) {
   float aTrailer = (heroTrailerFade > 0.005f && heroTrailerItem == heroAtual && !heroTrailerNoCartao) ? heroTrailerFade : 0.0f;
   float aArte = 1.0f;
   GfxRect furo = r;
+  (void)agora;
+  heroPreBuscarInfo(heroAtual);
   nfHeroMix = anim_mola(nfHeroMix, 1.0f, dt, 6.0f);
   if (furo.y < 0.0f) { furo.h += furo.y; furo.y = 0.0f; }
   if (aTrailer >= 0.995f) { gfx_furo(furo); aArte = 1.0f - aTrailer; }
   if (nfHeroMix < 0.995f && nfHeroAnt >= 0 && nfHeroAnt != heroAtual) {
     const char *arteB = arte_por_identidade(nfHeroAnt, 2);
     GLuint tB = arteB ? tex_obter_hero(arteB) : 0;
-    nfArte(r, arteB, tB, 0.0f, aArte * (1.0f - nfHeroMix));
+    nfHeroArte(r, arteB, tB, aArte * (1.0f - nfHeroMix));
   }
-  nfArte(r, arteA, tA, 0.0f, aArte * (nfHeroAnt >= 0 ? nfHeroMix : 1.0f));
+  nfHeroArte(r, arteA, tA, aArte * (nfHeroAnt >= 0 ? nfHeroMix : 1.0f));
   if (aTrailer > 0.0f && aTrailer < 0.995f) gfx_furo_alfa(furo, aTrailer);
   heroArteRect = (GfxRect){ r.x / u, r.y / u, r.w / u, r.h / u };
   gfx_veu_css((GfxRect){ 0.0f, y0, NF_W * 0.75f, NF_HERO_H }, 2, 0.0f, 1.0f, 0.92f);
   gfx_veu_css((GfxRect){ 0.0f, y0 + NF_HERO_H * 0.58f, NF_W, NF_HERO_H * 0.42f + 2.0f }, 0, 0.0f, 1.0f, 1.0f);
   if (!ci) return;
   {
-    float x = NF_GUT, base = y0 + NF_HERO_H - 64.0f;
-    float yBtn = base - 72.0f, w0 = 0.0f, w1 = 0.0f;
-    char gen[128], tipo[32];
-    float yGen, yLogo, yKind;
+    float x = NF_GUT, y = y0 + NF_HERO_H - 64.0f - 72.0f, w0 = 0.0f, w1 = 0.0f, hDesc = 0.0f;
+    char gen[128], tipo[32], fatos[64];
+    const char *logoUrl = ci->logo[0] ? artehero_logo_sessao_larg(ci, 560.0f) : NULL;
+    GLuint tl = logoUrl ? tex_obter_logo_larg(logoUrl, 560.0f) : 0;
     nfGeneros(ci, gen, sizeof gen, 3);
     nfTipo(ci, tipo, sizeof tipo);
-    nfBotao(x, yBtn, i18n("Reproduzir"), 1, focoHero && nfHeroBtn == 0 && !menu_aberto(), 0, 1.0f, &w0);
-    nfBotao(x + w0 + 20.0f, yBtn, i18n("Mais informações"), 0, focoHero && nfHeroBtn == 1 && !menu_aberto(), 1, 1.0f, &w1);
-    yGen = yBtn - 22.0f;
+    nfFatos(ci, fatos, sizeof fatos);
+    nfBotao(x, y, i18n("Reproduzir"), 1, focoHero && nfHeroBtn == 0 && !menu_aberto(), 0, 1.0f, &w0);
+    nfBotao(x + w0 + 20.0f, y, i18n("Mais informações"), 0, focoHero && nfHeroBtn == 1 && !menu_aberto(), 1, 1.0f, &w1);
+    y -= 14.0f;
+    if (ci->sinopse[0]) {
+      hDesc = txt_bloco_corta(TXT_NF_DESC, ci->sinopse, 244, 244, 245, x, 0.0f, 772.0f, 36.0f, 0.0f, 3);
+      y -= hDesc;
+      txt_bloco_corta(TXT_NF_DESC, ci->sinopse, 244, 244, 245, x, y, 772.0f, 36.0f, 1.0f, 3);
+      y -= 14.0f;
+    }
     if (gen[0]) {
       TxtLinha g = txt_linha_corta(TXT_NF_GEN, gen, 196, 196, 204, 255, 772.0f);
-      yGen -= g.h;
-      txt_desenhar(g, x, yGen);
+      y -= g.h;
+      txt_desenhar(g, x, y);
+      y -= 8.0f;
     }
-    yLogo = yGen - 18.0f;
-    if (ci->logo[0] && artehero_logo_sessao_larg(ci, 560.0f) &&
-        tex_obter_logo_larg(artehero_logo_sessao_larg(ci, 560.0f), 560.0f)) {
-      const char *url = artehero_logo_sessao_larg(ci, 560.0f);
-      float asp = tex_aspecto(url), lw = 560.0f, lh;
+    if (fatos[0]) {
+      TxtLinha f = txt_linha_corta(TXT_NF_GEN, fatos, 196, 196, 204, 255, 772.0f);
+      y -= f.h;
+      txt_desenhar(f, x, y);
+      y -= 8.0f;
+    }
+    y -= 6.0f;
+    if (tl) {
+      float asp = tex_aspecto(logoUrl), lw = 560.0f, lh;
       if (asp <= 0.0f) asp = 3.0f;
       lh = lw / asp;
       if (lh > 148.0f) { lh = 148.0f; lw = lh * asp; }
-      nfLogo(ci, x, yLogo, 560.0f, 148.0f, 1.0f);
-      yKind = yLogo - lh - 16.0f;
-    } else {
+      y -= lh;
+      gfx_tex_aspect_atual = 0.0f;
+      gfx_rect((GfxRect){ x, y, lw, lh }, tl, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, 1.0f);
+    } else if (ci->titulo[0]) {
       float hb = txt_bloco_corta(TXT_NF_HERO_TIT, ci->titulo, 244, 244, 245, x, 0.0f, 772.0f, 80.0f, 0.0f, 2);
-      txt_bloco_corta(TXT_NF_HERO_TIT, ci->titulo, 244, 244, 245, x, yLogo - hb, 772.0f, 80.0f, 1.0f, 2);
-      yKind = yLogo - hb - 16.0f;
+      y -= hb;
+      txt_bloco_corta(TXT_NF_HERO_TIT, ci->titulo, 244, 244, 245, x, y, 772.0f, 80.0f, 1.0f, 2);
     }
+    y -= 14.0f;
     if (tipo[0]) {
       char up[48];
       size_t i;
@@ -319,15 +350,18 @@ static void nfDesenharHero(float y0, float dt, Uint32 agora, float u) {
       for (i = 0; tipo[i] && i + 1 < sizeof up; i++) up[i] = (tipo[i] >= 'a' && tipo[i] <= 'z') ? (char)(tipo[i] - 32) : tipo[i];
       up[i] = 0;
       k = txt_linha(TXT_NF_KIND, up, 244, 244, 245, 255);
-      nfMarcaN(x, yKind - 30.0f, 30.0f, 1.0f);
-      txt_desenhar(k, x + 34.0f, yKind - 30.0f + (30.0f - k.h) * 0.5f);
+      y -= 28.0f;
+      nfWordmark(x, y + 2.0f, 24.0f, 1.0f);
+      txt_desenhar(k, x + 24.0f * 3.6f + 12.0f, y + (28.0f - k.h) * 0.5f);
     }
     {
       int n = heroNLista(), pos = heroPosDe(heroAtual), i;
       if (n > 1) {
-        float mw = 68.0f, mg = 10.0f, total = n * mw + (n - 1) * mg;
-        float mx = NF_W - NF_GUT - total, my = y0 + NF_HERO_H - 72.0f - 24.0f;
-        if (n > 12) { mw = 24.0f; total = n * mw + (n - 1) * mg; mx = NF_W - NF_GUT - total; }
+        float mw = 68.0f, mg = 10.0f, total;
+        float mx, my = y0 + NF_HERO_H - 72.0f - 24.0f;
+        if (n > 12) mw = 24.0f;
+        total = n * mw + (n - 1) * mg;
+        mx = NF_W - NF_GUT - total;
         for (i = 0; i < n; i++)
           gfx_cor((GfxRect){ mx + i * (mw + mg), my, mw, 6.0f }, 0.0f,
                   i == pos ? 244 / 255.0f : 196 / 255.0f, i == pos ? 244 / 255.0f : 196 / 255.0f,
@@ -449,10 +483,9 @@ static void nfDesenharFileira(int r, float y, int ativa, float dt, Uint32 agora,
           aTrailer = cartaoTrailerAlpha(idx, agora);
         }
         if (aTrailer > 0.004f) gfx_furo_raio(card, raio);
-        nfArte(card, poster, tp, raio, (1.0f - e) * (1.0f - aTrailer));
-        if (tf) nfArte(card, fundo, tf, raio, e * (1.0f - aTrailer));
-        else nfArte(card, poster, tp, raio, e * (1.0f - aTrailer));
-        gfx_veu_css((GfxRect){ card.x, card.y + card.h * 0.45f, card.w, card.h * 0.55f }, 0, 0.0f, 1.0f, 0.75f * e);
+        if (tf) nfArte(card, fundo, tf, raio, 1.0f - aTrailer);
+        else nfArte(card, poster, tp, raio, 1.0f - aTrailer);
+        gfx_veu_css((GfxRect){ card.x, card.y + card.h * 0.45f, card.w, card.h * 0.55f }, 0, 0.0f, 1.0f, 0.75f);
         if (ci->logo[0]) nfLogo(ci, card.x + 20.0f, card.y + card.h - 18.0f - (nfFileiraContinuar(r) ? 10.0f : 0.0f),
                                 card.w * 0.62f, nfFileiraContinuar(r) ? 96.0f : 150.0f, e);
         else {
@@ -475,6 +508,26 @@ static void nfDesenharFileira(int r, float y, int ativa, float dt, Uint32 agora,
   }
 }
 
+static void nfPrefetch(int rFoco) {
+  int dr, c, r;
+  for (dr = 0; dr <= 2; dr++) {
+    r = (rFoco < 0 ? 0 : rFoco) + dr;
+    if (r < 0 || r >= nFileiras || nfFileiraColecao(r) || fileiras[r].n <= 0) continue;
+    {
+      int base = r == rFoco ? foco.coluna : colunaDaFileira(r);
+      for (c = base; c < base + 8 && c < nfColunas(r); c++) {
+        int idx = fileiraItemIndice(&fileiras[r], c);
+        const char *p = idx >= 0 ? arte_por_identidade(idx, 0) : NULL;
+        if (p && tex_lookahead_pedir(p, NF_CARD_W)) return;
+        if (r == rFoco && c <= base + 1) {
+          const char *f = idx >= 0 ? arte_por_identidade(idx, nfFileiraContinuar(r) ? 3 : 1) : NULL;
+          if (f && tex_lookahead_pedir(f, NF_EXP_W)) return;
+        }
+      }
+    }
+  }
+}
+
 static void nfDesenhar(Uint32 agora) {
   float ant = gfx_escala(), u = gfx_escala_txt(), dt, alvoY, y;
   int r, rFoco = (!focoHero && foco.fileira >= 0 && foco.fileira < nFileiras) ? foco.fileira : -1;
@@ -489,13 +542,21 @@ static void nfDesenhar(Uint32 agora) {
   cartaoTrailerItem = -1; cartaoTrailerPode = cartaoTrailerServe = 0;
   gfx_escala_sair(1.0f);
   gfx_cor((GfxRect){ 0, 0, NF_W, NF_H }, 0.0f, NF_BG_R, NF_BG_G, NF_BG_B, 1.0f);
+  if (heroDesejado < 0 && heroNLista() > 0 && heroPosDe(heroAtual) < 0) {
+    heroDesejado = heroIdxEm(0);
+    heroDesejadoEm = agora;
+  }
   nfHeroTroca(agora);
   if (rFoco >= 0 && nfExpande(rFoco) && !menu_aberto()) {
+    int idxF = fileiraItemIndice(&fileiras[rFoco], foco.coluna);
+    const char *fundoF = idxF >= 0 ? arte_por_identidade(idxF, nfFileiraContinuar(rFoco) ? 3 : 1) : NULL;
+    int pronta = !fundoF || tex_obter_larg(fundoF, NF_EXP_W) || tex_falhou(fundoF);
     if (nfExpR != rFoco || nfExpC != foco.coluna) {
       nfExpR = rFoco; nfExpC = foco.coluna; nfExpDesde = agora;
       nfExp = 0.0f;
     }
-    nfExp = ajustes_animacoes_reduzidas() ? 1.0f : anim_mola(nfExp, 1.0f, dt, 16.0f);
+    if (pronta || agora - nfExpDesde > 1500u)
+      nfExp = ajustes_animacoes_reduzidas() ? 1.0f : anim_mola(nfExp, 1.0f, dt, 18.0f);
     if (nfExp > 0.995f) nfExp = 1.0f;
   } else {
     nfExp = 0.0f;
@@ -521,5 +582,6 @@ static void nfDesenhar(Uint32 agora) {
     if (y + h > 0.0f && fileiras[r].n > 0) nfDesenharFileira(r, y, r == rFoco, dt, agora, u);
     y += h;
   }
+  nfPrefetch(rFoco);
   gfx_escala_sair(ant);
 }

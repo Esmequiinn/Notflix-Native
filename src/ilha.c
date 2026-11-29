@@ -226,6 +226,7 @@ void ilha_avisar_ex(const IlhaAvisoEx *e) {
   Aviso a;
   int i;
   if (!e || !e->texto || !e->texto[0]) return;
+  if (!e->modal) return;
   memset(&a, 0, sizeof a);
   // Sem chave, uma propria: dois avisos avulsos nunca se fundem.
   if (e->chave && e->chave[0]) snprintf(a.chave, sizeof a.chave, "%s", e->chave);
@@ -395,6 +396,8 @@ void ilha_atividade_ex(const char *texto, float progresso, const char *icone) {
 }
 
 void ilha_atividade(const char *texto, float progresso) {
+  (void)texto; (void)progresso;
+  return;
   snprintf(atvTexto, sizeof atvTexto, "%s", texto ? texto : "");
   atvProg = progresso;
   atvV2 = 0; atvIcone[0] = 0;

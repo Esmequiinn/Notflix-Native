@@ -3038,7 +3038,7 @@ int ajustes_cor_logo(void) { return lig(AJ_COR_LOGO); }
 int ajustes_vidro(void) { return 1; }
 #else
 int ajustes_vidro(void) {
-  return (lig(AJ_VIDRO) || (valor[AJ_VIDRO] == 2 && !gpun_efeito_ativo(4))) && !SEGURO;
+  return 0;
 }
 int ajustes_fundo(void) {
 #ifdef NV_TIZEN3_LITE
@@ -3078,7 +3078,7 @@ void ajustes_teste_vidro_env(void) {
   if (q && *q) valor[AJ_VIDRO_QUALIDADE] = atoi(q) == 1 ? 1 : atoi(q) == 2 ? 2 : 0;   // 0 Auto, 1 Desempenho, 2 Alta
   if ((o && *o) || (f && *f) || (q && *q)) valor[AJ_VIDRO] = 0;   // o teste e do vidro: liga
 }
-int ajustes_relogio_ligado(void) { return lig(AJ_RELOGIO); }
+int ajustes_relogio_ligado(void) { return 0; }
 int ajustes_relogio_pos(void) { return valor[AJ_RELOGIO_POS]; }
 int ajustes_classif_player(void) { return lig(AJ_PLR_CLASSIF); }
 int ajustes_relogio_12h(void) { return valor[AJ_RELOGIO_12H] == 1; }
@@ -3187,7 +3187,7 @@ int ajustes_esconder_logo_trailer(void) { return lig(AJ_LOGO_TRAILER); }
 int ajustes_audio_offset_ms(void) { return audsync_offset_ms(valor[AJ_AUDIO_OFFSET]); }
 int ajustes_legenda_sync_auto(void) { return lig(AJ_LEG_SYNC_AUTO); }
 int ajustes_teclado_android(void) { int v = valor[AJ_TECLADO_ANDROID]; return v < 0 || v > 2 ? 0 : v; }   // 0 auto, 1 do app, 2 do Android
-int ajustes_mic_busca(void) { return valor[AJ_MIC_BUSCA]; }   // 0 auto, 1 ligado, 2 desligado
+int ajustes_mic_busca(void) { return 2; }   // 0 auto, 1 ligado, 2 desligado
 int ajustes_trailer_zoom_tpk(void) { return lig(AJ_TRAILER_ZOOM_TPK); }   // 1 = Ligado
 #ifdef NV_ANDROID
 int ajustes_legenda_sync_audio(void) { return lig(AJ_LEG_SYNC_AUDIO); }
@@ -3369,7 +3369,7 @@ void ajustes_leg2_estilo(const VideoLegendaEstilo *principal, VideoLegendaEstilo
   out->atrasoMs = ajustes_leg2_atraso();
 }
 
-int ajustes_saida_player_home(void) { return lig(AJ_RELOGIO) && valor[AJ_SAIDA_PLAYER] == 0; }
+int ajustes_saida_player_home(void) { return 0; }
 int ajustes_manter_video(void) { return ajustes_saida_player_home() && lig(AJ_MANTER_VIDEO) && !SEGURO; }
 int ajustes_retomada_morna(void) { return lig(AJ_RETOMADA_MORNA); }
 unsigned ajustes_manter_video_ms(void) {
@@ -3377,8 +3377,8 @@ unsigned ajustes_manter_video_ms(void) {
   int v = valor[AJ_MANTER_PRAZO];
   return ms[v >= 0 && v < 5 ? v : 0];
 }
-int ajustes_selo_visto(void) { return valor[AJ_SELO_VISTO] != 1; }
-int ajustes_selo_visto_modo(void) { return valor[AJ_SELO_VISTO] == 1 ? 0 : valor[AJ_SELO_VISTO] == 2 ? 2 : 1; }
+int ajustes_selo_visto(void) { return 0; }
+int ajustes_selo_visto_modo(void) { return 0; }
 int ajustes_ocultar_filmes_vistos(void) { return lig(AJ_OCULTAR_FILMES_VISTOS); }
 int ajustes_bib_home(void) { return lig(AJ_BIB_HOME); }
 void ajustes_definir_ocultar_filmes_vistos(int ligado) {
@@ -3567,11 +3567,11 @@ void ajustes_textura_quadro(void) {
 // `collapseSidebar: modernSidebar ? false : Boolean(collapseSidebar)` — a barra
 // moderna DESLIGA o recolhimento, e nao o contrario. Copiado de
 // normalizeLayoutPreferences para nao inventar precedencia.
-int ajustes_rail_moderna(void)        { return lig(AJ_RAIL_MODERNA); }
+int ajustes_rail_moderna(void)        { return 0; }
 // #461: a barra no topo nao existe no Dinamica (a pilula dela ja e o topo) nem
 // no telefone em retrato (nao cabe).
 int ajustes_menu_topo(void) {
-  return valor[AJ_MENU_TOPO] == 1 && ajustes_home_layout() != HOME_LAYOUT_DINAMICA && !ajRetrato();
+  return !ajRetrato();
 }
 int ajustes_abas_estilo(void) { return valor[AJ_ABAS_ESTILO]; }
 void ajustes_definir_abas_estilo(int estilo) {
@@ -3599,8 +3599,7 @@ float ajustes_hero_escala_logo(void) { static const float e[3] = { 1.0f, 1.25f, 
 float ajustes_hero_escala_info(void) { static const float e[3] = { 1.0f, 1.15f, 1.3f }; return e[ajustes_hero_tamanho()]; }
 int ajustes_hero_tamanho(void) { int v = valor[AJ_HERO_TAMANHO]; return v >= 0 && v <= 2 ? v : 0; }
 int ajustes_home_layout(void) {
-  int v = valor[AJ_HOME_LAYOUT];
-  return v >= 0 && v < HOME_LAYOUT_N ? v : HOME_LAYOUT_MODERNA;
+  return HOME_LAYOUT_NOTFLIX;
 }
 int ajustes_hero_arte_diferente(void) { return lig(AJ_HERO_ARTE_DIF); }
 int ajustes_hero_fonte(void) {
@@ -3735,10 +3734,10 @@ const char *ajustes_trailer_audio(void) {
 }
 int   ajustes_trailer_fonte(void)     { int v = valor[AJ_TRAILER_FONTE]; return (v >= 0 && v < nValores(AJ_TRAILER_FONTE)) ? v : 0; }
 int  ajustes_envio_auto(void)         { return lig(AJ_ENVIO_AUTO); }
-int  ajustes_menu_explorar(void)      { return lig(AJ_MENU_EXPLORAR); }
-int  ajustes_menu_guia(void)          { return lig(AJ_MENU_GUIA); }
+int  ajustes_menu_explorar(void)      { return 0; }
+int  ajustes_menu_guia(void)          { return 0; }
 int  ajustes_menu_agenda(void)        { return lig(AJ_MENU_AGENDA); }
-int  ajustes_menu_perfil(void)        { return lig(AJ_MENU_PERFIL); }
+int  ajustes_menu_perfil(void)        { return 0; }
 int  ajustes_gpu_efeitos(void) { return valor[AJ_GPU_EFEITOS]; }
 int  ajustes_itens_fileira(void) {
   static const int N[] = { 12, 18, 24 };
@@ -3816,7 +3815,7 @@ int ajustes_dts_tpk_modo(void) {
 int ajustes_dv_mkv(void)              { return lig(AJ_DV_MKV); }
 int ajustes_dv7(void) { return lig(AJ_DV7); }
 int ajustes_hist_conta(void)          { return lig(AJ_HIST_CONTA); }
-int ajustes_social(void)              { return lig(AJ_SOCIAL); }
+int ajustes_social(void)              { return 0; }
 int ajustes_amigos_estilo(void)       { return valor[AJ_AMIGOS_ESTILO]; }
 // Espaco da Home em fracao do valor medido. Fora da faixa do NUM (arquivo torto)
 // volta para dentro dela; 0 (arquivo sem a chave) nao chega aqui: o padrao e 100.
@@ -7538,24 +7537,7 @@ static int maisContar(int sec, char *resumo, size_t n) {
 // --- NAVEGACAO SOBRE TELA[] ---------------------------------------------------
 // Item desenhado agora? Opcao de grupo fechado nao e — nem desenhada, nem
 // alcancada pelo cima/baixo.
-static int nfOculta(int op) {
-  switch (op) {
-    case AJ_LEG_LINGUA2: case AJ_LEG2_TAMANHO: case AJ_LEG2_FONTE: case AJ_LEG2_COR: case AJ_LEG2_OPACIDADE:
-    case AJ_LEG2_FUNDO: case AJ_LEG2_POSICAO: case AJ_LEG2_BORDA: case AJ_LEG2_COR_BORDA:
-    case AJ_LEG2_NEGRITO: case AJ_LEG2_ATRASO: case AJ_LEG2_RESTAURAR: case AJ_LEG2_POS:
-    case AJ_SELO_VISTO: case AJ_AMIGOS_ESTILO: case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_PERFIL:
-    case AJ_RAIL_MODERNA: case AJ_RAIL: case AJ_RAIL_BLUR: case AJ_MIC_BUSCA: case AJ_RELOGIO: case AJ_RELOGIO_12H:
-    case AJ_RELOGIO_POS: case AJ_SAIDA_PLAYER: case AJ_MANTER_VIDEO: case AJ_MANTER_PRAZO: case AJ_MURAL_TITULOS:
-    case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_SOCIAL: case AJ_NOVIDADES20: case AJ_DICASCONTROLE:
-    case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE:
-      return 1;
-    default:
-      return 0;
-  }
-}
-
 static int visivel(int i) {
-  if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && nfOculta(TELA[i].op)) return 0;
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && TELA[i].op == AJ_FALHA_ADDON_LIMITE) return 0;
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC &&
       TELA[i].op == AJ_ICONE_APP && !apoiador_ativo()) return 0;

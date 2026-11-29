@@ -20,6 +20,7 @@
 #include "psparede.h"
 #include "psestilos.h"
 #include "psfundo.h"
+#include "pstend.h"
 #include "logoapp.h"
 #include "idiomacod.h"
 #include "artehero.h"
@@ -1391,14 +1392,6 @@ static void nfPsArte(GfxRect r, const char *cam, float a) {
   gfx_card_forcar_cover_atual = 0.0f;
 }
 
-static const char *nfPsFundo(int idx) {
-  const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
-  if (!ci) return NULL;
-  if (ci->backdrop[0]) return ci->backdrop;
-  if (ci->backdropTmdb[0]) return ci->backdropTmdb;
-  return ci->backdropCatalogo[0] ? ci->backdropCatalogo : NULL;
-}
-
 static void nfPsGeneros(const CatItem *ci, char *dst, size_t n) {
   const char *p = ci->genero;
   int k = 0;
@@ -1433,12 +1426,12 @@ static void nfPerfilDesenhar(Uint32 agora) {
   nfPsUlt = agora;
   gfx_escala_sair(1.0f);
   gfx_cor((GfxRect){ 0, 0, 1920.0f, 1080.0f }, 0.0f, 11 / 255.0f, 11 / 255.0f, 13 / 255.0f, 1.0f);
-  psfundo_garantir("", 0);
-  np = psfundo_n();
+  pstend_pedir();
+  np = pstend_n();
   if (np > 0) {
-    if (nfPsAtual < 0) { nfPsAtual = 0; nfPsTroca = agora; nfPsMix = 1.0f; }
+    if (nfPsAtual < 0 || nfPsAtual >= np) { nfPsAtual = 0; nfPsTroca = agora; nfPsMix = 1.0f; nfPsAnt = -1; }
     if (agora - nfPsTroca > 9000u && np > 1) {
-      const char *prox = nfPsFundo(psfundo_indice((nfPsAtual + 1) % np));
+      const char *prox = pstend_fundo((nfPsAtual + 1) % np);
       if (!prox || tex_obter_hero(prox) || tex_falhou(prox)) {
         nfPsAnt = nfPsAtual;
         nfPsAtual = (nfPsAtual + 1) % np;
@@ -1449,37 +1442,30 @@ static void nfPerfilDesenhar(Uint32 agora) {
     nfPsMix = anim_mola(nfPsMix, 1.0f, dt, 3.0f);
     {
       GfxRect tela = { 0, 0, 1920.0f, 1080.0f };
-      if (nfPsMix < 0.995f && nfPsAnt >= 0) nfPsArte(tela, nfPsFundo(psfundo_indice(nfPsAnt)), a * (1.0f - nfPsMix));
-      nfPsArte(tela, nfPsFundo(psfundo_indice(nfPsAtual)), a * (nfPsAnt >= 0 ? nfPsMix : 1.0f));
-      gfx_veu_css((GfxRect){ 0, 0, 1100.0f, 1080.0f }, 2, 0.0f, 1.0f, 0.9f * a);
+      if (nfPsMix < 0.995f && nfPsAnt >= 0) nfPsArte(tela, pstend_fundo(nfPsAnt), a * (1.0f - nfPsMix));
+      nfPsArte(tela, pstend_fundo(nfPsAtual), a * (nfPsAnt >= 0 ? nfPsMix : 1.0f));
+      gfx_veu_css((GfxRect){ 0, 0, 1100.0f, 1080.0f }, 2, 0.0f, 1.0f, 0.92f * a);
       gfx_veu_css((GfxRect){ 0, 700.0f, 1920.0f, 380.0f }, 0, 0.0f, 1.0f, 0.75f * a);
     }
     {
-      const CatItem *ci = cat_item(psfundo_indice(nfPsAtual));
-      if (ci) {
-        float base = 1080.0f - 96.0f, xr = 1920.0f - 68.0f;
-        char gen[160];
-        nfPsGeneros(ci, gen, sizeof gen);
-        if (gen[0]) {
-          TxtLinha g = txt_linha(TXT_NF_SUB, gen, 244, 244, 245, 255);
-          txt_desenhar_alpha(g, xr - g.w, base - g.h, a * nfPsMix);
-          base -= g.h + 14.0f;
-        }
-        if (ci->logo[0]) {
-          const char *url = artehero_logo_sessao_larg(ci, 480.0f);
-          GLuint t = url ? tex_obter_logo_larg(url, 480.0f) : 0;
-          if (t) {
-            float asp = tex_aspecto(url), w = 480.0f, h;
-            if (asp <= 0.0f) asp = 3.0f;
-            h = w / asp;
-            if (h > 160.0f) { h = 160.0f; w = h * asp; }
-            gfx_tex_aspect_atual = 0.0f;
-            gfx_rect((GfxRect){ xr - w, base - h, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a * nfPsMix);
-          }
-        } else {
-          TxtLinha t = txt_linha_corta(TXT_NF_PERFIL_TIT, ci->titulo, 244, 244, 245, 255, 700.0f);
-          txt_desenhar_alpha(t, xr - t.w, base - t.h, a * nfPsMix);
-        }
+      float base = 1080.0f - 96.0f, xr = 1920.0f - 68.0f;
+      const char *gen = pstend_generos(nfPsAtual), *logo = pstend_logo(nfPsAtual);
+      GLuint t = logo ? tex_obter_logo_larg(logo, 480.0f) : 0;
+      if (gen && gen[0]) {
+        TxtLinha g = txt_linha(TXT_NF_SUB, gen, 244, 244, 245, 255);
+        txt_desenhar_alpha(g, xr - g.w, base - g.h, a * nfPsMix);
+        base -= g.h + 14.0f;
+      }
+      if (t) {
+        float asp = tex_aspecto(logo), w = 480.0f, h;
+        if (asp <= 0.0f) asp = 3.0f;
+        h = w / asp;
+        if (h > 160.0f) { h = 160.0f; w = h * asp; }
+        gfx_tex_aspect_atual = 0.0f;
+        gfx_rect((GfxRect){ xr - w, base - h, w, h }, t, GFX_TEXTO, 0, 0, 0, 0.0f, 1, 1, 1, a * nfPsMix);
+      } else if (!logo && pstend_titulo(nfPsAtual)) {
+        TxtLinha tt = txt_linha_corta(TXT_NF_PERFIL_TIT, pstend_titulo(nfPsAtual), 244, 244, 245, 255, 700.0f);
+        txt_desenhar_alpha(tt, xr - tt.w, base - tt.h, a * nfPsMix);
       }
     }
   }
@@ -1509,6 +1495,7 @@ static void nfPerfilDesenhar(Uint32 agora) {
   y0 = 330.0f;
   alvo = 0.0f;
   if (y0 + foco * passo + 200.0f > 1080.0f - 40.0f) alvo = (y0 + foco * passo + 200.0f) - (1080.0f - 40.0f);
+  gfx_recorte(0.0f, 310.0f, 1920.0f, 770.0f);
   if (nfPsLista < 0.0f) nfPsLista = alvo;
   nfPsLista = ajustes_animacoes_reduzidas() ? alvo : anim_mola(nfPsLista, alvo, dt, 12.0f);
   for (i = 0; i < m; i++) {
@@ -1536,6 +1523,7 @@ static void nfPerfilDesenhar(Uint32 agora) {
       txt_desenhar_alpha(sel, pil.x + 16.0f, pil.y + 5.0f, a);
     }
   }
+  gfx_sem_recorte();
   gfx_escala_sair(ant);
   if (animPin > 0.004f) desenhaPin();
 }
