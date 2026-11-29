@@ -748,6 +748,14 @@ static int podeInstalar(void) {
 // hash contra soHash (do digest da release, por HTTPS) e so entao renomeia
 // atomicamente. Hash errado, download parcial ou erro de escrita => apaga tudo e
 // nao encena nada. Em duvida, o app segue com a .so empacotada.
+static char detalheFalha[112];
+static void falhaDetalhe(const char *m) {
+  printf("[atualizacao] falhou: %s\n", m); fflush(stdout);
+  SDL_LockMutex(mtx);
+  snprintf(detalheFalha, sizeof detalheFalha, "%s", m);
+  estado = AT_FALHOU;
+  SDL_UnlockMutex(mtx);
+}
 static int fioBaixarSo(void *arg) {
   char dl[600] = "", so[600] = "", sh[600] = "", vr[600] = "";
   char hex[65] = "", verLocal[32];
@@ -766,42 +774,71 @@ static int fioBaixarSo(void *arg) {
     return 0;
   }
   printf("[atualizacao] baixando libnuvio.so nova (%s)\n", soUrl); fflush(stdout);
-  buf = rede_baixar_bin(soUrl, 120, &n);
-  if (!buf || n <= 0) {
-    printf("[atualizacao] download da .so falhou\n"); fflush(stdout);
-    free(buf);
-    SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
-    return 0;
+  {
+    const long long PEDACO = 2LL << 20;
+    long long ini = 0;
+    At_Sha sha;
+    int falhas = 0;
+    at_sha_init(&sha);
+    f = fopen(dl, "wb");
+    if (!f) {
+      falhaDetalhe("no se pudo crear el archivo (espacio?)");
+      return 0;
+    }
+    for (;;) {
+      long t = 0;
+      int st = 0, er = 0;
+      SDL_LockMutex(mtx);
+      snprintf(instPasso, sizeof instPasso, "%.1f MB", (double)ini / 1048576.0);
+      SDL_UnlockMutex(mtx);
+      buf = rede_baixar_trecho_st(soUrl, 90, ini, ini + PEDACO - 1, &t, &st, &er, NULL, 0);
+      if (!buf || t <= 0) {
+        free(buf);
+        if (st == 416 && ini > 0) break;
+        if (++falhas < 4) { SDL_Delay(1500u * (unsigned)falhas); continue; }
+        fclose(f); unlink(dl);
+        {
+          char m[96];
+          snprintf(m, sizeof m, "descarga en %.1f MB: http %d, curl %d", (double)ini / 1048576.0, st, er);
+          falhaDetalhe(m);
+        }
+        return 0;
+      }
+      falhas = 0;
+      if (ini > 0 && st == 200) {
+        free(buf); fclose(f); unlink(dl);
+        falhaDetalhe("el servidor ignoro el rango");
+        return 0;
+      }
+      if (fwrite(buf, 1, (size_t)t, f) != (size_t)t) {
+        free(buf); fclose(f); unlink(dl);
+        falhaDetalhe("sin espacio para guardar");
+        return 0;
+      }
+      at_sha_up(&sha, (const unsigned char *)buf, (size_t)t);
+      free(buf);
+      ini += t;
+      if (st == 200 || t < PEDACO) break;
+    }
+    n = (long)ini;
+    ok = fflush(f) == 0;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok) { unlink(dl); falhaDetalhe("sin espacio para guardar"); return 0; }
+    SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
+    at_sha_fim(&sha, hex);
   }
-  SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Verificando"); SDL_UnlockMutex(mtx);
-  at_sha256_hex((const unsigned char *)buf, (size_t)n, hex);
   if (strcasecmp(hex, soHash) != 0) {
+    char m[96];
     printf("[atualizacao] sha256 NAO confere: baixado %.12s... esperado %.12s...\n", hex, soHash);
     fflush(stdout);
-    free(buf);
-    SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
-    return 0;
-  }
-  // Hash confere: grava o arquivo temporario e renomeia atomicamente. So depois
-  // vem o .sha256 e o .ver — se o processo morrer no meio, faltar o .sha256 faz
-  // o host ignorar o staging (ele reconfere o hash do arquivo encenado).
-  f = fopen(dl, "wb");
-  if (f) {
-    ok = fwrite(buf, 1, (size_t)n, f) == (size_t)n;
-    if (fflush(f) != 0) ok = 0;
-    fclose(f);
-  }
-  free(buf);
-  if (!ok) {
-    printf("[atualizacao] nao consegui gravar %s\n", dl); fflush(stdout);
     unlink(dl);
-    SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
+    snprintf(m, sizeof m, "archivo incompleto (%.1f MB)", (double)n / 1048576.0);
+    falhaDetalhe(m);
     return 0;
   }
   if (rename(dl, so) != 0) {
-    printf("[atualizacao] rename para staged falhou\n"); fflush(stdout);
     unlink(dl);
-    SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
+    falhaDetalhe("no se pudo preparar la version nueva");
     return 0;
   }
   { char linha[80]; snprintf(linha, sizeof linha, "%s\n", hex); dados_gravar("libnuvio.staged.sha256", linha); (void)sh; }
@@ -1608,7 +1645,7 @@ void atualizacao_desenhar(Uint32 agora) {
 
   // TITULO 64/800, "Voce esta na" 26 a 60%, e o resumo 24 a 72%.
   y = C.y + AT_PADY + 44.0f + 18.0f;
-  snprintf(buf, sizeof buf, i18n("Nuvio %s"), tagNova);
+  snprintf(buf, sizeof buf, "Notflix %s", tagNova);
   { TxtLinha l = txt_linha(TXT_AJ_NUM64, buf, AT_TX, 255);
     txt_desenhar_alpha(l, x - 1.0f, y + (77.0f - (float)l.h) * 0.5f, ca); y += 77.0f; }
   // A VARIANTE NO CARTAO. Sem isto a pessoa le "Você está na 1.1.2" e vai para
@@ -1733,7 +1770,14 @@ void atualizacao_desenhar(Uint32 agora) {
       etapas(x, y + 15.0f, 0, falhaEm, ca);
       yc = y + 30.0f + 22.0f + 33.5f;
       { TxtLinha l = txt_linha(TXT_G30B, i18n("Não foi possível atualizar por aqui."), AT_TX, 255);
-        TxtLinha u = txt_linha(TXT_ILHA_CORPO, paginaCurta(), AT_TX, 255);
+        const char *pe = paginaCurta();
+        TxtLinha u;
+#ifdef NV_TPK
+        char det[112];
+        SDL_LockMutex(mtx); snprintf(det, sizeof det, "%s", detalheFalha); SDL_UnlockMutex(mtx);
+        if (det[0]) pe = det;
+#endif
+        u = txt_linha(TXT_ILHA_CORPO, pe, AT_TX, 255);
         txt_desenhar_alpha(l, x, y + 52.0f + (34.0f - (float)l.h) * 0.5f, ca);
         txt_desenhar_alpha(u, x, y + 52.0f + 40.0f + (27.0f - (float)u.h) * 0.5f, ca * 0.60f); }
       k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");
