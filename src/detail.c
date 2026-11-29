@@ -742,7 +742,7 @@ static void nfdFundo(float aEntrada);
 #define N_ORDEM ((int)(sizeof ORDEM_FILME / sizeof ORDEM_FILME[0]))
 #define SEC_NUMEROS SEC_AUD_ARCO
 static int ehSerie(void);
-static const int *ordemSecoes(void) { return ehSerie() ? ORDEM_SERIE : nfdAtivo() ? ORDEM_FILME_NF : ORDEM_FILME; }
+static const int *ordemSecoes(void) { return nfdAtivo() ? ORDEM_FILME_NF : ehSerie() ? ORDEM_SERIE : ORDEM_FILME; }
 // Definida adiante, junto do resto das consultas ao catalogo; declarada aqui
 // porque recalcularLayout, cabecalhoDe e nAvaliaveis, todas acima dela,
 // precisam separar serie de filme.
@@ -852,7 +852,9 @@ static float docFim = NV_DETP_FIM;
 // Cabecalho de secao: so o filme tem. Na serie o rotulo "Temporadas" e desenhado
 // pelo caminho antigo, e "Elenco" ficaria repetindo a aba "Criador e elenco"
 // logo acima (ver detail.c:1611).
+static const char *nfdCabecalho(int r);
 static const char *cabecalhoDe(int r) {
+  if (nfdAtivo()) return nfdCabecalho(r);
   // TRAILERS E A EXCECAO na serie (#123): a fileira entrou empilhada abaixo
   // das bandas de audiencia e nao ha aba acima dela que diga o que ela e.
   // ESTUDIOS TAMBEM (serie): o titulo era uma linha cinza pequena desenhada
@@ -1100,9 +1102,11 @@ static float vaoAntes(int r) {
   }
 }
 
+static void nfdLayout(void);
 static void recalcularLayout(void) {
   int r;
   for (r = 0; r < N_SECOES; r++) { dxSec[r] = 0; wSec[r] = NV_TELA_W - ANC(NV_DETP_X) * 2; }
+  if (nfdAtivo()) { nfdLayout(); return; }
   if (ehSerie()) {
     // As quatro primeiras vem de MEDIDA ABSOLUTA na referencia; nao sao um
     // empilhamento. As de baixo (comentarios) sim: elas ficam depois do elenco,
@@ -7491,7 +7495,7 @@ static void desenhaSecao(int r, float a, Uint32 agora) {
   // de temporadas comeca em 1080 e a pilula e desenhada em 1160), por isso as
   // duas constantes coexistem em vez de uma sair da outra.
   float y;
-  if (!ehSerie()) y = conteudoSec[r];
+  if (!ehSerie() || (nfdAtivo() && r != SEC_TEMPORADAS && r != SEC_EPISODIOS)) y = conteudoSec[r];
   else switch (r) {
     case SEC_TEMPORADAS: y = epTempY(); break;
     case SEC_EPISODIOS:  y = epRowY();  break;

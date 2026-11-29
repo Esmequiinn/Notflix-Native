@@ -33,11 +33,46 @@ static int nfdSecaoOculta(int r) {
     case SEC_NOTAS_EP: case SEC_TRAILERS: case SEC_COMENTARIOS: case SEC_ESTUDIOS:
     case SEC_FRASES: case SEC_DETALHES: case SEC_PROGTEMP: case SEC_MUSICAS:
       return 1;
-    case SEC_NOTAS:
-      return ehSerie();
     default:
       return 0;
   }
+}
+
+static const char *nfdCabecalho(int r) {
+  switch (r) {
+    case SEC_RELACIONADOS: return nfdT("Você também pode gostar", "También te podría gustar", "You might also like");
+    case SEC_ELENCO: return nfdT("Criadores e elenco", "Creadores y reparto", "Creators and cast");
+    case SEC_COLECAO: return nfdT("Coleção", "Colección", "Collection");
+    case SEC_NOTAS: return nfdT("Avaliações", "Calificaciones", "Ratings");
+    default: return NULL;
+  }
+}
+
+static void nfdLayout(void) {
+  static const int ORD[] = { SEC_TEMPORADAS, SEC_EPISODIOS, SEC_RELACIONADOS, SEC_ELENCO, SEC_COLECAO, SEC_NOTAS };
+  float y = ehSerie() ? ANC(NV_DETP_G_TEMP) : ANC(NV_DETF_HERO_FIM);
+  float gapTemp = ANC(NV_DETP_G_EP) - ANC(NV_DETP_G_TEMP) - NV_DETP_TEMP_H;
+  int o, r;
+  if (gapTemp < 8.0f) gapTemp = 8.0f;
+  for (r = 0; r < N_SECOES; r++) {
+    topoSec[r] = conteudoSec[r] = y;
+    alvoSec[r] = NV_DETP_ALVO_FILEIRA;
+  }
+  for (o = 0; o < (int)(sizeof ORD / sizeof ORD[0]); o++) {
+    const char *cab;
+    r = ORD[o];
+    topoSec[r] = conteudoSec[r] = y;
+    if (!secaoPresente(r)) continue;
+    cab = cabecalhoDe(r);
+    if (cab) {
+      conteudoSec[r] = y + NV_DETF_CAB_H + NV_DETF_CAB_GAP;
+      y = conteudoSec[r];
+    }
+    y += alturaSecao(r) + (r == SEC_TEMPORADAS ? gapTemp : NV_DETF_SEC_GAP);
+  }
+  docFim = y - NV_DETF_SEC_GAP + NV_DETF_PAD_FIM;
+  if (docFim < NV_TELA_H) docFim = NV_TELA_H;
+  alvoSec[SEC_NOTAS] = alvoQueCabe(alturaSecao(SEC_NOTAS));
 }
 
 static int nfdAcoes(int *v) {

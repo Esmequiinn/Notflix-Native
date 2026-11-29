@@ -33,7 +33,7 @@ static int nfTemAcao(int id) {
 static int nfTopoAcoes(int *v) {
   int n = 0;
   v[n++] = NFP_VOLTAR;
-  if (nfTemAcao(PLR_REINICIAR) > 0) v[n++] = PLR_REINICIAR;
+  if (nfTemAcao(PLR_REINICIAR) >= 0) v[n++] = PLR_REINICIAR;
   if (nfTemAcao(PLR_PROXIMO) > 0) v[n++] = PLR_PROXIMO;
   return n;
 }
@@ -158,8 +158,8 @@ static void nfEpisodioLinha(char *dst, size_t n) {
   const char *sep = strstr(linhaEp, " \xc2\xb7 ");
   dst[0] = 0;
   if (epE <= 0) return;
-  if (sep && sep[4]) snprintf(dst, n, "%s%d:E%d \xe2\x80\x9c%s\xe2\x80\x9d", nfPlT("T", "T", "S"), epT, epE, sep + 4);
-  else snprintf(dst, n, "%s%d:E%d", nfPlT("T", "T", "S"), epT, epE);
+  if (sep && sep[4]) snprintf(dst, n, "%s%d: E%d \xc2\xab%s\xc2\xbb", nfPlT("T", "T", "S"), epT, epE, sep + 4);
+  else snprintf(dst, n, "%s%d: E%d", nfPlT("T", "T", "S"), epT, epE);
 }
 
 static void nfPausaDesenhar(const CatItem *c, float a) {
