@@ -314,4 +314,5 @@ float ilha_corpo_t(void);
 // Chamar logo depois de ilha_corpo: este corpo (e a saida dele) sem sombra caida.
 void  ilha_corpo_sem_sombra(void);
 
+void ilha_nf_toast(const char *icone, const char *texto, float prog, Uint32 resta);
 #endif

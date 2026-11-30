@@ -32,6 +32,7 @@
 #include "dvtela.h"
 #include "abrecine.h"
 #include "ilhacart.h"
+#include "ilha.h"
 #include "idbase.h"
 #include "dados.h"
 #include "trailer.h"
@@ -995,6 +996,15 @@ static void erroEscolher(int i) {
   if (i == 0) pedFontes = 1;
   else { saindo = 1; pediuSair = 1; }
 #endif
+}
+static const char *resolverFonte(const char *url, char *px, size_t n) {
+  static char marcada[NV_MEDIA_URL_MAX + 8];
+  if (url && !ehCanal() && proxyts_disponivel() && proxyts_hls_candidata(url, video_cabecalhos())) {
+    proxyts_definir_cabecalhos(video_cabecalhos());
+    snprintf(marcada, sizeof marcada, "%s%s", PROXYTS_HLS, url);
+    return proxyts_resolver(marcada, px, n);
+  }
+  return proxyts_resolver(url, px, n);
 }
 void player_definir_tentativa(int n, int max) { tentativaN = n; tentativaM = max; }
 #ifdef NV_TPK
@@ -1981,7 +1991,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
   loadEm = SDL_GetTicks();
   { char px[96];
     if (url && *url) { memlog_evento("load"); memQuadroPendente = 1; }
-    comVideo = (url && *url && video_tocar(proxyts_resolver(url, px, sizeof px))); }
+    comVideo = (url && *url && video_tocar(resolverFonte(url, px, sizeof px))); }
   zerarAssistido();
   mkvass_video_aberto(comVideo);
   legsync_auto_habilitar(ajustes_legenda_sync_auto());
@@ -2188,12 +2198,12 @@ static void tocarFonteInterno(const char *url) {
       if (ponto > 0.0) marco("abrir: ponto salvo vai na abertura (segundos)");
       else marco("abrir: ponto salvo vai na abertura (percentual)");
     }
-    comVideo = video_tocar_retomada(proxyts_resolver(url, px, sizeof px),
+    comVideo = video_tocar_retomada(resolverFonte(url, px, sizeof px),
                                     retomadaNaPreparacao ? ponto : 0.0,
                                     retomadaNaPreparacao && retomarFonteSeg < 0.0 && ponto <= 0.0 ? retomarPct : 0.0);
     if (!comVideo) retomadaNaPreparacao = 0;
 #else
-    comVideo = video_tocar(proxyts_resolver(url, px, sizeof px));
+    comVideo = video_tocar(resolverFonte(url, px, sizeof px));
 #endif
   }
   zerarAssistido();
@@ -6663,6 +6673,8 @@ void player_desenhar(Uint32 agora) {
     avToquePreparar(1);
 #endif
     aovivo_erro_desenhar(itemCanal.titulo, itemCanal.poster, erroTitulo, erroDica, entrada);
+  } else if (erroFonte && nfPl()) {
+    nfErro(entrada);
   } else if (erroFonte) {
     // A FONTE NAO ABRIU: a ilha do canto vira o MODAL (o mesmo das
     // confirmacoes), com o motivo real e as duas saidas que o proprio texto
@@ -6705,6 +6717,8 @@ void player_desenhar(Uint32 agora) {
       int m, n = 0, k = 0;
       for (m = 0; m < PLR_ASP_N; m++) if (modoDisponivel(m)) { if (m == aspecto) k = n; n++; }
       nfAvisoImagem(i18n(player_aspecto_rotulo(aspecto)), n, k, toastAte - agora);
+    } else if (durFonteAcaoAte != toastAte && !erroFonte) {
+      ilha_nf_toast(toastIcone, toastTexto, -1.0f, toastAte - agora);
     } else if (durFonteAcaoAte == toastAte) {
       PlrIlhaPedido pd;
       memset(&pd, 0, sizeof pd);

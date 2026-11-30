@@ -2023,7 +2023,7 @@ void ilha_desenhar(Uint32 agora) {
   ilha_desenharCorpo_(agora);
   ESCALA_FIM();
 }
-static void nfToast(const char *icone, const char *texto, float prog, Uint32 resta) {
+void ilha_nf_toast(const char *icone, const char *texto, float prog, Uint32 resta) {
   float ant = gfx_escala(), a = resta < 200u ? (float)resta / 200.0f : 1.0f, w, h, x, y = 48.0f;
   TxtLinha l = txt_linha_corta(TXT_CALLOUT, texto, 255, 255, 255, 255, 1400.0f);
   (void)icone;
@@ -2051,9 +2051,9 @@ static int nfIlha(Uint32 agora, Uint32 antes) {
   if (coberta) return 1;
   if (temCur) {
     const char *t = cur.titulo[0] ? cur.titulo : cur.texto;
-    nfToast(cur.icone, t, -1.0f, curAte && (Sint32)(curAte - agora) > 0 ? curAte - agora : 0u);
+    ilha_nf_toast(cur.icone, t, -1.0f, curAte && (Sint32)(curAte - agora) > 0 ? curAte - agora : 0u);
   } else if (atividadeViva(agora)) {
-    nfToast(atvIcone, atvTitulo[0] ? atvTitulo : atvTexto, atvProg, 1000u);
+    ilha_nf_toast(atvIcone, atvTitulo[0] ? atvTitulo : atvTexto, atvProg, 1000u);
   }
   return 1;
 }

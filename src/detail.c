@@ -3863,7 +3863,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       // No cartao o bloco de texto fica: o modo cinema e da tela cheia.
       int toca = alvo > 0.5f && !trailer_cheia() && !(carro && cartao > 0.01f);
       trailerFade = anim_mola(trailerFade, alvo, dt, NV_MOLA_SCROLL);
-      trailercinema_passo(&trailerCinema, toca, dt, ajustes_animacoes_reduzidas()); }
+      trailercinema_passo(&trailerCinema, toca, dt, ajustes_animacoes_reduzidas() || nfdAtivo()); }
   }
   // O CATALOGO TROCOU: OS EPISODIOS FORAM JUNTO, E NINGUEM OS REPEDIA.
   //
@@ -8209,7 +8209,7 @@ static void detail_desenhar_(Uint32 agora) {
           dyCar = -CAR_TEXTO_SOBE * carTxt;
           aCar = anim_clamp(1.0f - fabsf(carOff - (float)carAplicado) * 4.0f, 0.0f, 1.0f);
         }
-        if (nfdAtivo()) nfdHero(a2 * k * f * aCar, -scrollY + (1.0f - a2) * NV_TELA_H * 0.05f + c * NV_CINEMA_DESCE + dyCar);
+        if (nfdAtivo()) nfdHero(a2 * k * f * aCar, -scrollY + dyCar);
         else heroWeb(a2 * k * f * aCar, -scrollY + (1.0f - a2) * NV_TELA_H * 0.05f + c * NV_CINEMA_DESCE + dyCar);
         heroDx = 0.0f;
       } else {

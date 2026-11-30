@@ -3092,6 +3092,20 @@ static void vigiarPartes(void) {
 // ESCOLHA MANUAL QUE NAO ABRE: prazo ate o primeiro quadro (fontevolta.h).
 // Vence -> o erro de fonte do player, com "A fonte nao respondeu" e as saidas
 // de sempre. O automatico ja tem o proprio prazo (tentarProximaFonteVOD).
+static int manualParaProxima(void) {
+  int atual = stream_atual();
+  if (ajustes_fonte_repor() < 1 || atual < 0 || stream_proxima_vod(atual) < 0) return 0;
+  printf("[fonte] escolha manual %d falhou; tentando a proxima\n", atual);
+  fflush(stdout);
+  fonteVODAutomatica = 1;
+  fonteVODTentativas = 1;
+  fonteVODDesde = SDL_GetTicks() | 1u;
+  player_voltar_a_esperar();
+  if (!pedirProximaFonteVOD(atual)) return 1;
+  player_toast(i18n("Fonte falhou, tentando a próxima"), 3000);
+  player_definir_tentativa(2, VOD_FONTE_MAX_TENTATIVAS);
+  return 1;
+}
 static void vigiarAberturaManual(void) {
   FontevoltaSinais g;
   Uint32 desde;
@@ -3122,6 +3136,7 @@ static void vigiarAberturaManual(void) {
     sondarAposRecusa();
     fonteManualDesde = 0;
     marcarFonteMorta(stream_atual());
+    if (manualParaProxima()) return;
     if (!player_fonte_falhou()) player_erro_fonte();   // the cause comes from the player error
     return;
   }
@@ -3131,6 +3146,7 @@ static void vigiarAberturaManual(void) {
   fflush(stdout);
   fonteManualDesde = 0;
   marcarFonteMorta(stream_atual());
+  if (manualParaProxima()) return;
   player_erro_fonte_motivo(i18n("A fonte não respondeu a tempo."), NULL);
 }
 // PRAZO DE ABERTURA (#202, inicio.h): 15 s sem nenhum sinal de vida, 30 s com

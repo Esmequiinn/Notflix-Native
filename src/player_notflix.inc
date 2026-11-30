@@ -170,6 +170,44 @@ static void nfCarregando(Uint32 agora) {
   gfx_escala_sair(ant);
 }
 
+static void nfErro(float a) {
+  float ant = gfx_escala(), y, bw[2], tot, x;
+  const char *tit = nfPlT("Não foi possível reproduzir", "No se pudo reproducir", "Playback failed");
+  const char *msg = erroTitulo[0] ? erroTitulo : nfPlT("Esta fonte não abriu.", "Esta fuente no abrió.", "This source did not open.");
+  const char *rot[2];
+  TxtLinha lt, lm, ld;
+  int i;
+  rot[0] = nfPlT("Outras fontes", "Otras fuentes", "Other sources");
+  rot[1] = nfPlT("Voltar", "Atrás", "Back");
+  gfx_escala_sair(1.0f);
+  gfx_cor((GfxRect){ 0, 0, 1920.0f, 1080.0f }, 0.0f, 0.0f, 0.0f, 0.0f, 0.94f * a);
+  lt = txt_linha_corta(TXT_ILHA_PERGUNTA, tit, 255, 255, 255, 255, 1600.0f);
+  lm = txt_linha_corta(TXT_ILHA_CORPO, msg, 209, 209, 209, 255, 1600.0f);
+  ld = txt_linha_corta(TXT_ILHA_TEXTO, erroDica, 184, 184, 184, 255, 1600.0f);
+  y = 540.0f - (lt.h + 20.0f + lm.h + (erroDica[0] ? 14.0f + ld.h : 0.0f) + 40.0f + 56.0f) * 0.5f;
+  txt_desenhar_alpha(lt, 960.0f - lt.w * 0.5f, y, a);
+  y += lt.h + 20.0f;
+  txt_desenhar_alpha(lm, 960.0f - lm.w * 0.5f, y, a);
+  y += lm.h;
+  if (erroDica[0]) { y += 14.0f; txt_desenhar_alpha(ld, 960.0f - ld.w * 0.5f, y, a); y += ld.h; }
+  y += 40.0f;
+  for (i = 0; i < 2; i++) {
+    TxtLinha l = txt_linha(TXT_AJ_NOME, rot[i], 255, 255, 255, 255);
+    bw[i] = l.w + 56.0f < 220.0f ? 220.0f : l.w + 56.0f;
+  }
+  tot = bw[0] + 12.0f + bw[1];
+  x = 960.0f - tot * 0.5f;
+  for (i = 0; i < 2; i++) {
+    int f = erroBotao == i, c = f ? 0 : 255;
+    GfxRect r = { x, y, bw[i], 56.0f };
+    TxtLinha l = txt_linha(TXT_AJ_NOME, rot[i], c, c, c, 255);
+    gfx_cor(r, 0.25f, 1.0f, 1.0f, 1.0f, (f ? 1.0f : 0.16f) * a);
+    txt_desenhar_alpha(l, x + (bw[i] - l.w) * 0.5f, y + (56.0f - l.h) * 0.5f, a);
+    x += bw[i] + 12.0f;
+  }
+  gfx_escala_sair(ant);
+}
+
 static void nfBuffer(Uint32 agora) {
   float ant = gfx_escala();
   gfx_escala_sair(1.0f);
