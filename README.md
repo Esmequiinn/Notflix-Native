@@ -18,11 +18,9 @@ Es un fork no oficial. No tiene relación con NuvioMedia ni con Netflix; todo el
 </p>
 <p align="center">
   <img src="docs/screenshots/ficha.jpg" alt="Ficha de un título" width="49%">
-</p>
-<p align="center">
   <img src="docs/screenshots/buscar.jpg" alt="Búsqueda" width="49%">
-  <img src="docs/screenshots/configuracion.jpg" alt="Configuración" width="49%">
 </p>
+
 
 ## Qué cambia frente a Nuvio Legacy
 
