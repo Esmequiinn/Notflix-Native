@@ -2024,23 +2024,21 @@ void ilha_desenhar(Uint32 agora) {
   ESCALA_FIM();
 }
 static void nfToast(const char *icone, const char *texto, float prog, Uint32 resta) {
-  float ant = gfx_escala(), a = resta < 200u ? (float)resta / 200.0f : 1.0f, w, x, y = 48.0f, h = 76.0f, ix;
-  TxtLinha l = txt_linha_corta(TXT_NF_AJ_LIN, texto, 255, 255, 255, 255, 1100.0f);
-  int temIcone = icone && icone[0];
+  float ant = gfx_escala(), a = resta < 200u ? (float)resta / 200.0f : 1.0f, w, h, x, y = 48.0f;
+  TxtLinha l = txt_linha_corta(TXT_CALLOUT, texto, 255, 255, 255, 255, 1400.0f);
+  (void)icone;
+  if (!texto || !texto[0]) return;
   gfx_escala_sair(1.0f);
-  w = 32.0f + (temIcone ? 36.0f + 18.0f : 0.0f) + (float)l.w + 36.0f;
+  w = (float)l.w + 72.0f;
+  h = (float)l.h + 40.0f;
   x = (1920.0f - w) * 0.5f;
-  gfx_cor((GfxRect){ x, y, w, h }, 0.0f, 20 / 255.0f, 20 / 255.0f, 22 / 255.0f, 0.94f * a);
-  gfx_cor((GfxRect){ x, y, 6.0f, h }, 0.0f, 229 / 255.0f, 9 / 255.0f, 20 / 255.0f, a);
-  ix = x + 32.0f;
-  if (temIcone) {
-    gfx_icone((GfxRect){ ix, y + (h - 36.0f) * 0.5f, 36.0f, 36.0f }, icone, 1.0f, 1.0f, 1.0f, a);
-    ix += 36.0f + 18.0f;
-  }
-  txt_desenhar_alpha(l, ix, y + (h - (float)l.h) * 0.5f, a);
+  gfx_cor((GfxRect){ x, y, w, h }, 20.0f / h, 0x33 / 255.0f, 0x33 / 255.0f, 0x33 / 255.0f, a);
+  gfx_cor((GfxRect){ x + 2.0f, y + 2.0f, w - 4.0f, h - 4.0f }, 18.0f / (h - 4.0f), 0x1a / 255.0f, 0x1a / 255.0f, 0x1a / 255.0f, a);
+  txt_desenhar_alpha(l, x + 36.0f, y + (h - (float)l.h) * 0.5f, a);
   if (prog >= 0.0f) {
-    gfx_cor((GfxRect){ x + 6.0f, y + h - 4.0f, w - 6.0f, 4.0f }, 0.0f, 1.0f, 1.0f, 1.0f, 0.2f * a);
-    gfx_cor((GfxRect){ x + 6.0f, y + h - 4.0f, (w - 6.0f) * (prog > 1.0f ? 1.0f : prog), 4.0f }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+    float pw = w - 72.0f;
+    gfx_cor((GfxRect){ x + 36.0f, y + h - 12.0f, pw, 4.0f }, 0.5f, 1.0f, 1.0f, 1.0f, 0.2f * a);
+    gfx_cor((GfxRect){ x + 36.0f, y + h - 12.0f, pw * (prog > 1.0f ? 1.0f : prog), 4.0f }, 0.5f, 229 / 255.0f, 9 / 255.0f, 20 / 255.0f, a);
   }
   gfx_escala_sair(ant);
 }
