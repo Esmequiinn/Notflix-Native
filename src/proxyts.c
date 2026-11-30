@@ -228,6 +228,7 @@ typedef struct PxConexao {
   struct PxConexao *proxima;
   uint64_t pos;
   int proteger;                    // cursor entregue, protegido por fluxo->trava
+  int head;
 } PxConexao;
 
 // O uMS faz mais de um GET durante o mesmo load (sonda e leitura). Uma
@@ -648,10 +649,10 @@ static char *pxBaixarTudo(const char *url, const char *cabs, size_t teto, size_t
   *n = a.n;
   return a.b;
 }
-static void pxResponder(int s, const char *tipo, const void *b, size_t n) {
+static void pxResponder(PxConexao *c, const char *tipo, const void *b, size_t n) {
   char cab[256];
-  snprintf(cab, sizeof cab, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lu\r\nConnection: close\r\n\r\n", tipo, (unsigned long)n);
-  if (pxEnviar(s, cab, strlen(cab)) && n) pxEnviar(s, b, n);
+  snprintf(cab, sizeof cab, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lu\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n", tipo, (unsigned long)n);
+  if (pxEnviar(c->s, cab, strlen(cab)) && n && !c->head) pxEnviar(c->s, b, n);
 }
 static void pxRecusar(int s) {
   static const char nao[] = "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
@@ -728,7 +729,7 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
   }
   free(b);
   if (!o) { pxRecusar(c->s); goto fim; }
-  pxResponder(c->s, "application/vnd.apple.mpegurl", o, on);
+  pxResponder(c, "application/vnd.apple.mpegurl", o, on);
   free(o);
 fim:
   free(fin); free(linha); free(abs); free(loc);
@@ -764,8 +765,8 @@ static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs) {
       fflush(stdout);
     }
   }
-  if (off >= 0) pxResponder(c->s, "video/mp2t", b + off, n - (size_t)off);
-  else pxResponder(c->s, "application/octet-stream", b, n);
+  if (off >= 0) pxResponder(c, "video/mp2t", b + off, n - (size_t)off);
+  else pxResponder(c, "application/octet-stream", b, n);
   free(b);
 }
 
@@ -792,14 +793,16 @@ static void *pxAtender(void *u) {
   { int hls = modoHls;
     pthread_mutex_unlock(&trava);
     c->sessao = s;
-    if (hls && c->fonte[0] && !strncmp(req, "GET /", 5) &&
-        (!strncmp(req + 5, "h.m3u8", 6) || !strncmp(req + 5, "s.ts", 4))) {
+    int ini = !strncmp(req, "GET /", 5) ? 5 : !strncmp(req, "HEAD /", 6) ? 6 : 0;
+    c->head = ini == 6;
+    if (hls && c->fonte[0] && ini &&
+        (!strncmp(req + ini, "h.m3u8", 6) || !strncmp(req + ini, "s.ts", 4))) {
       char *u = malloc(NV_MEDIA_URL_MAX);
       const char *fimLinha = strpbrk(req, "\r\n"), *qu = strstr(req, "&u=");
       if (u) {
         if (qu && (!fimLinha || qu < fimLinha)) pxDecodificar(qu + 3, u, NV_MEDIA_URL_MAX);
         else snprintf(u, NV_MEDIA_URL_MAX, "%s", c->fonte);
-        if (!strncmp(req + 5, "s.ts", 4)) pxHlsSegmento(c, u, cabs);
+        if (!strncmp(req + ini, "s.ts", 4)) pxHlsSegmento(c, u, cabs);
         else pxHlsLista(c, u, cabs);
         free(u);
       } else pxRecusar(c->s);

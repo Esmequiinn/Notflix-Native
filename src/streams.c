@@ -4225,6 +4225,30 @@ static int temMarca(int i, int automatica) {
 }
 // Altura de uma linha: base, marca, e o nome do arquivo que abre por mola na
 // linha em foco. Usa nOrdem como o indice que a linha vai receber.
+#define FOLHA_DESC_MAX 6
+static int linhasDescricao(const Stream *s, char out[][200], int max) {
+  const char *p = s ? s->descricao : "";
+  int n = 0;
+  while (*p && n < max) {
+    size_t k = strcspn(p, "\r\n"), a = 0, b = k;
+    while (a < b && (p[a] == ' ' || p[a] == '\t')) a++;
+    while (b > a && (p[b - 1] == ' ' || p[b - 1] == '\t')) b--;
+    if (b > a) {
+      size_t m = b - a < 199 ? b - a : 199;
+      memcpy(out[n], p + a, m);
+      out[n][m] = 0;
+      for (size_t q = 0; q < m; q++) if ((unsigned char)out[n][q] < 32) out[n][q] = ' ';
+      n++;
+    }
+    p += k;
+    while (*p == '\r' || *p == '\n') p++;
+  }
+  return n;
+}
+static int nLinhasDescricao(const Stream *s) {
+  char tmp[FOLHA_DESC_MAX][200];
+  return linhasDescricao(s, tmp, FOLHA_DESC_MAX);
+}
 static float alturaLinha(int i, int automatica, float abertura) {
   float h = FOLHA_LINHA_H + (temMarca(i, automatica) ? FOLHA_MARCA_H : 0);
   if (ajustes_fonte_texto_addon()) {
@@ -4234,7 +4258,8 @@ static float alturaLinha(int i, int automatica, float abertura) {
     if (h < 96) h = 96;
   } else {
     // The connection line opens with the focused row even without a file name.
-    float extra = (arquivoDa(&lista[i])[0] ? FOLHA_ARQ_H : 0) + FOLHA_FIT_H * fitLinhas(i);
+    float extra = (arquivoDa(&lista[i])[0] ? FOLHA_ARQ_H : 0) + FOLHA_FIT_H * fitLinhas(i) +
+                  FOLHA_ARQ_H * nLinhasDescricao(&lista[i]);
     h += extra * abertura;
   }
   return h + linhasFaixas(&lista[i]) * FOLHA_FAIXA_H;
@@ -6208,6 +6233,10 @@ static void corpoFolha(float x, float w, float anim, Uint32 agora, int ilha) {
     // (grupo de release, versao), e em toda linha era ruido.
     { float a=(sel?abreFoco:row==linhaAnt?abreAnt:0);
       const char *arq=arquivoDa(s);
+      if(a>.02f){ char dl[FOLHA_DESC_MAX][200]; int nd=linhasDescricao(s,dl,FOLHA_DESC_MAX);
+        for(int k=0;k<nd;k++){ int c=k==0?200:165;
+          txt_desenhar_alpha(txt_linha_corta(TXT_PG_FIM,dl[k],c,c,c-2,255,tr-tx),tx,cy,anim*a);
+          cy+=FOLHA_ARQ_H; } }
       if(a>.02f && arq[0]){ char d[512];
         snprintf(d,sizeof d,"%s",arq);
         for(char *p=d;*p;p++)if((unsigned char)*p<32)*p=' ';
