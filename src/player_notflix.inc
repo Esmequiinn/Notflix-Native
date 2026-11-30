@@ -208,6 +208,39 @@ static void nfErro(float a) {
   gfx_escala_sair(ant);
 }
 
+static void nfParental(float tg, float total, const char *classif) {
+  float ant = gfx_escala(), x = 96.0f, y = 210.0f, a, h;
+  int i, np = parental_n(), n0 = classif && classif[0] ? 1 : 0;
+  if (np < 1) return;
+  a = anim_clamp(tg / 0.3f, 0.0f, 1.0f);
+  if (total - tg < 0.3f) a = anim_clamp((total - tg) / 0.3f, 0.0f, 1.0f);
+  if (a <= 0.004f) return;
+  gfx_escala_sair(1.0f);
+  h = (float)(np + n0) * 36.0f + (float)(np + n0 - 1) * 4.0f;
+  gfx_cor((GfxRect){ x, y, 6.0f, h * a }, 0.5f, NFP_VERM_R, NFP_VERM_G, NFP_VERM_B, a);
+  if (n0) {
+    TxtLinha l = txt_linha(TXT_AJ_NOME, classif, 255, 255, 255, 255);
+    txt_desenhar_alpha(l, x + 26.0f, y + (36.0f - l.h) * 0.5f, a);
+  }
+  for (i = 0; i < np; i++) {
+    float yi = y + (float)(i + n0) * 40.0f;
+    float ai = a * anim_clamp((tg - 0.1f * (float)(i + n0)) / 0.2f, 0.0f, 1.0f);
+    const char *gv = parental_gravidade(i);
+    TxtLinha lr = txt_linha(TXT_G22M, parental_rotulo(i), 255, 255, 255, 217);
+    TxtLinha ls = txt_linha(TXT_G22M, " \xc2\xb7 ", 255, 255, 255, 102);
+    TxtLinha lg = txt_linha(TXT_G22M, gv ? gv : "", 255, 255, 255, 128);
+    float xx = x + 26.0f;
+    if (total - tg < 0.3f) ai = a;
+    if (ai <= 0.004f) continue;
+    txt_desenhar_alpha(lr, xx, yi + (36.0f - lr.h) * 0.5f, ai); xx += lr.w;
+    if (gv && gv[0]) {
+      txt_desenhar_alpha(ls, xx, yi + (36.0f - ls.h) * 0.5f, ai); xx += ls.w;
+      txt_desenhar_alpha(lg, xx, yi + (36.0f - lg.h) * 0.5f, ai);
+    }
+  }
+  gfx_escala_sair(ant);
+}
+
 static void nfBuffer(Uint32 agora) {
   float ant = gfx_escala();
   gfx_escala_sair(1.0f);

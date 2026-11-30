@@ -684,11 +684,44 @@ static int pxEhLista(const char *abs) {
   const char *p = strstr(abs, ".m3u");
   return p && (size_t)(p - abs) < k;
 }
+static long pxInicioLonge(const unsigned char *b, size_t n);
+static unsigned segSessao;
+static int segProxy;
+static int pxSegDisfarcado(const char *url) {
+  long n = 0;
+  int st = 0, er = 0, r = 1;
+  char fin[NV_MEDIA_URL_MAX];
+  unsigned char *b = (unsigned char *)rede_baixar_trecho_st(url, 8, 0, 4095, &n, &st, &er, fin, sizeof fin);
+  if (b && n > 8 && (!st || (st >= 200 && st < 300))) {
+    long off = pxInicioLonge(b, (size_t)n);
+    if (off == 0) r = 0;
+    else if (off > 0) r = 1;
+    else r = (b[0] == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') ||
+             (b[0] == 0xFF && b[1] == 0xD8) || !memcmp(b, "GIF8", 4) || !memcmp(b, "BM", 2);
+  }
+  free(b);
+  return r;
+}
+static int pxSegmentosPeloApp(unsigned sessao, const char *primeiro, const char *cabs) {
+  int r;
+  if (cabs && *cabs) return 1;
+  pthread_mutex_lock(&trava);
+  r = segSessao == sessao ? segProxy : -1;
+  pthread_mutex_unlock(&trava);
+  if (r >= 0) return r;
+  r = pxSegDisfarcado(primeiro);
+  pthread_mutex_lock(&trava);
+  segSessao = sessao; segProxy = r;
+  pthread_mutex_unlock(&trava);
+  printf("[proxy-hls] sessao %u: pedazos %s\n", sessao, r ? "por el app (disfrazados)" : "directos");
+  fflush(stdout);
+  return r;
+}
 static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
   size_t n = 0, on = 0, ocap = 0;
   char *fin = malloc(8192), *b, *o = NULL, *linha = malloc(NV_MEDIA_URL_MAX), *abs = malloc(NV_MEDIA_URL_MAX), *loc = malloc(NV_MEDIA_URL_MAX * 3 + 128);
   const char *p, *base;
-  int variante = 0;
+  int variante = 0, direto = 0;
   if (!fin || !linha || !abs || !loc) { pxRecusar(c->s); goto fim; }
   b = pxBaixarTudo(url, cabs, 4u << 20, &n, fin);
   if (!b || n < 7 || strncmp(b, "#EXTM3U", 7)) {
@@ -697,6 +730,20 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
     free(b); pxRecusar(c->s); goto fim;
   }
   base = fin[0] ? fin : url;
+  { const char *q = b;
+    int var = 0;
+    while (*q) {
+      size_t k = strcspn(q, "\r\n");
+      if (!strncmp(q, "#EXT-X-STREAM-INF", 17)) var = 1;
+      else if (k && q[0] != '#') {
+        snprintf(linha, NV_MEDIA_URL_MAX, "%.*s", (int)(k < NV_MEDIA_URL_MAX ? k : NV_MEDIA_URL_MAX - 1), q);
+        pxJuntar(base, linha, abs, NV_MEDIA_URL_MAX);
+        if (!var && !pxEhLista(abs)) direto = !pxSegmentosPeloApp(c->sessao, abs, cabs);
+        break;
+      }
+      q += k;
+      while (*q == '\r' || *q == '\n') q++;
+    } }
   for (p = b; *p; ) {
     size_t k = strcspn(p, "\r\n");
     snprintf(linha, NV_MEDIA_URL_MAX, "%.*s", (int)(k < NV_MEDIA_URL_MAX ? k : NV_MEDIA_URL_MAX - 1), p);
@@ -719,7 +766,8 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
       pxSaidaPor(&o, &on, &ocap, "\n", 1);
     } else if (linha[0]) {
       pxJuntar(base, linha, abs, NV_MEDIA_URL_MAX);
-      pxHlsLocal(c->sessao, variante || pxEhLista(abs) ? "h.m3u8" : "s.ts", abs, loc, NV_MEDIA_URL_MAX * 3 + 128);
+      if (!variante && !pxEhLista(abs) && direto) snprintf(loc, NV_MEDIA_URL_MAX * 3 + 128, "%s", abs);
+      else pxHlsLocal(c->sessao, variante || pxEhLista(abs) ? "h.m3u8" : "s.ts", abs, loc, NV_MEDIA_URL_MAX * 3 + 128);
       variante = 0;
       pxSaidaPor(&o, &on, &ocap, loc, strlen(loc));
       pxSaidaPor(&o, &on, &ocap, "\n", 1);

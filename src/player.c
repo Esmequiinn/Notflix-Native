@@ -6603,7 +6603,12 @@ void player_desenhar(Uint32 agora) {
     if (pgDesde && (float)(agora - pgDesde) / 1000.0f < PG_SEG_TOTAL) dtsDesde = agora;
     if (e != VIDEO_DTS_NENHUM && e != VIDEO_DTS_PREPARANDO && agora - dtsDesde >= 1500u) {
       Uint32 dur = e == VIDEO_DTS_FALHOU || e == VIDEO_DTS_SEM_SOM ? 10000u : 5000u;
-      if (agora - dtsDesde < 1500u + dur) {
+      if (agora - dtsDesde < 1500u + dur && nfPl()) {
+        ilha_nf_toast(NULL, e == VIDEO_DTS_NATIVO ? i18n("Áudio DTS nativo")
+                 : e == VIDEO_DTS_CONVERTIDO ? i18n("Áudio DTS convertido nesta TV")
+                 : e == VIDEO_DTS_FALHOU ? i18n("Não deu para converter o áudio DTS")
+                 : i18n("Esta TV não toca áudio DTS"), -1.0f, 1500u + dur - (agora - dtsDesde));
+      } else if (agora - dtsDesde < 1500u + dur) {
         PlrIlhaPedido pd;
         memset(&pd, 0, sizeof pd);
         pd.icone = "dts";
@@ -6872,7 +6877,8 @@ void player_desenhar(Uint32 agora) {
       // NASCE DA ILHA DO RELOGIO (plrguia.c): a pilula cresce ate o corpo com
       // as linhas e volta a hora quando a janela fecha. Cede aos outros pedidos.
       { const CatItem *ci = item();
-        plrguia_pedir(tg, anim, ci ? ci->classificacao : ""); }
+        if (nfPl()) nfParental(tg, PG_SEG_TOTAL, ci ? ci->classificacao : "");
+        else plrguia_pedir(tg, anim, ci ? ci->classificacao : ""); }
     }
   }
 

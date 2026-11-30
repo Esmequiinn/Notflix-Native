@@ -4329,6 +4329,11 @@ static void montarBase(int automatica) {
     fitAtualizar();
     memset(secN, 0, sizeof secN);
     nOrdem = 0;
+    { int topo = -1;
+      if (melhorFolha >= 0 && melhorFolha < n && !lista[melhorFolha].foraCache && passaFiltro(melhorFolha) &&
+          nFiltrados() > 1 && (melhorFolha >= fitN || fitClasses[melhorFolha] != SF_PESADA)) topo = melhorFolha;
+      else if (saved >= 0) topo = saved;
+      saved = topo; }
     if (saved >= 0) porLinha(saved, &y, automatica);
     for (int fora = 0; fora < (ordemDoAddon() ? 1 : 2); fora++) for (k = 0; k < n; k++) {
       i = ORD(k);
