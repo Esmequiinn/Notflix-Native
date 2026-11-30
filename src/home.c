@@ -3345,7 +3345,7 @@ static void sincronizarFileiras(void) {
   if (retomarId[0]) retomarIndice = cat_indice_por_imdb(retomarId);
   // Com o relogio ligado a ilha mostra a mesma sessao (ilhacart.c, mesmo
   // criterio home_retorno_vale): a faixa repetiria o cartao, entao sai.
-  if (retomarIndice >= 0 && destino < MAX_FIL && !ajustes_relogio_ligado()) {
+  if (retomarIndice >= 0 && destino < MAX_FIL && !ajustes_relogio_ligado() && !nfAtivo()) {
     memmove(fileiras + 1, fileiras, sizeof(Fileira) * (size_t)destino);
     memset(&fileiras[0], 0, sizeof fileiras[0]);
     snprintf(fileiras[0].titulo, sizeof fileiras[0].titulo, "Retomar agora");
@@ -8645,7 +8645,7 @@ void home_registrar_retorno(int indice, double posSeg, double durSeg) {
   const CatItem *c = novo >= 0 ? cat_item_exato(novo) : NULL;
   snprintf(retomarId, sizeof retomarId, "%s", c ? c->imdb : "");
 }
-const char *home_retomar_imdb(void) { return retomarId; }
+const char *home_retomar_imdb(void) { return nfAtivo() ? "" : retomarId; }
 // DISPENSAR o cartao "Retomar agora" (menu do cartao). Esquece o titulo: a
 // faixa some e NAO volta numa republicacao (retomarId vazio), so quando uma
 // NOVA saida do player a recolocar (home_registrar_retorno). Progresso e sync

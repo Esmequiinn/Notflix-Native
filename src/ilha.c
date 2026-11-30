@@ -2023,6 +2023,43 @@ void ilha_desenhar(Uint32 agora) {
   ilha_desenharCorpo_(agora);
   ESCALA_FIM();
 }
+static void nfToast(const char *icone, const char *texto, float prog, Uint32 resta) {
+  float ant = gfx_escala(), a = resta < 200u ? (float)resta / 200.0f : 1.0f, w, x, y = 48.0f, h = 76.0f, ix;
+  TxtLinha l = txt_linha_corta(TXT_NF_AJ_LIN, texto, 255, 255, 255, 255, 1100.0f);
+  int temIcone = icone && icone[0];
+  gfx_escala_sair(1.0f);
+  w = 32.0f + (temIcone ? 36.0f + 18.0f : 0.0f) + (float)l.w + 36.0f;
+  x = (1920.0f - w) * 0.5f;
+  gfx_cor((GfxRect){ x, y, w, h }, 0.0f, 20 / 255.0f, 20 / 255.0f, 22 / 255.0f, 0.94f * a);
+  gfx_cor((GfxRect){ x, y, 6.0f, h }, 0.0f, 229 / 255.0f, 9 / 255.0f, 20 / 255.0f, a);
+  ix = x + 32.0f;
+  if (temIcone) {
+    gfx_icone((GfxRect){ ix, y + (h - 36.0f) * 0.5f, 36.0f, 36.0f }, icone, 1.0f, 1.0f, 1.0f, a);
+    ix += 36.0f + 18.0f;
+  }
+  txt_desenhar_alpha(l, ix, y + (h - (float)l.h) * 0.5f, a);
+  if (prog >= 0.0f) {
+    gfx_cor((GfxRect){ x + 6.0f, y + h - 4.0f, w - 6.0f, 4.0f }, 0.0f, 1.0f, 1.0f, 1.0f, 0.2f * a);
+    gfx_cor((GfxRect){ x + 6.0f, y + h - 4.0f, (w - 6.0f) * (prog > 1.0f ? 1.0f : prog), 4.0f }, 0.0f, 1.0f, 1.0f, 1.0f, a);
+  }
+  gfx_escala_sair(ant);
+}
+
+static int nfIlha(Uint32 agora, Uint32 antes) {
+  if (ajustes_home_layout() != HOME_LAYOUT_NOTFLIX || modalAberto || modalT > 0.0f) return 0;
+  vezNaTela(agora, antes);
+  if (temCur && curAte && !coberta && (Sint32)(agora - curAte) >= 0) { proximo(); vezNaTela(agora, antes); }
+  if (temCur && cur.abrir && curAte) { cur.abrir = 0; abrirDoAviso(); return 0; }
+  if (coberta) return 1;
+  if (temCur) {
+    const char *t = cur.titulo[0] ? cur.titulo : cur.texto;
+    nfToast(cur.icone, t, -1.0f, curAte && (Sint32)(curAte - agora) > 0 ? curAte - agora : 0u);
+  } else if (atividadeViva(agora)) {
+    nfToast(atvIcone, atvTitulo[0] ? atvTitulo : atvTexto, atvProg, 1000u);
+  }
+  return 1;
+}
+
 static void ilha_desenharCorpo_(Uint32 agora) {
   float dt = ultQuadro ? (float)(agora - ultQuadro) / 1000.0f : 1.0f / 60.0f;
   int alvo, vis, dir, trocando = 0;
@@ -2032,6 +2069,7 @@ static void ilha_desenharCorpo_(Uint32 agora) {
   Uint32 antes = ultQuadro;
   ultQuadro = agora;
   if (dt > 0.1f) dt = 0.1f;
+  if (nfIlha(agora, antes)) return;
 
   // Aviso vencido sai; o prazo so comeca a contar quando ele aparece.
   vezNaTela(agora, antes);

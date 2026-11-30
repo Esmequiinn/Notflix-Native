@@ -4898,7 +4898,7 @@ void app_atualizar(float dt, Uint32 agora) {
   ilhacart_validar_identidade();
   // Animacoes reduzidas valem para TODA mola e rampa do app (anim.h), nao so
   // para as telas que lembravam de perguntar. Uma leitura por quadro.
-  anim_politica_reduzida = ajustes_animacoes_reduzidas();
+  anim_politica_reduzida = ajustes_animacoes_reduzidas() || ajustes_home_layout() == HOME_LAYOUT_NOTFLIX;
   // Os quatro ajustes da memoria de fonte (Reproducao > Escolha da fonte),
   // tambem uma leitura por quadro: fontepref.h.
   // "Preferir o mesmo grupo de fonte" governa as duas memorias: a escolha a
