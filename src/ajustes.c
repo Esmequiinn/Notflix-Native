@@ -5837,7 +5837,18 @@ int ajustes_aplicar_blob(const char *json) {
   selospacote_conta_do_blob(json);
   // Add-ons/plugins permitidos e o padrao da regex do auto-play (#202), com as
   // chaves do oficial: texto e listas, que valor[] nao guarda.
-  fonteregra_do_blob(json);
+  { char antes[FR_REGEX_MAX + 1], depois[FR_REGEX_MAX + 1];
+    fonteregra_regex(antes, sizeof antes);
+    fonteregra_do_blob(json);
+    fonteregra_regex(depois, sizeof depois);
+    fim = json + strlen(json);
+    if (depois[0] && strcmp(antes, depois) && valor[AJ_FONTE_REGEX] == 0 &&
+        !strstr(json, "stream_auto_play_mode")) {
+      valor[AJ_FONTE_REGEX] = 1;
+      mudou++;
+      printf("[fonteregra] conta: regex nueva sin modo; regex exigir\n");
+      fflush(stdout);
+    } }
   fim = json + strlen(json);
   { char emb[200], val[64];
     const char *v = NULL;

@@ -1506,6 +1506,11 @@ static int grupoDe(int i) {
   return g;
 }
 int stream_grupo_regra(int i) { return grupoDe(i); }
+int stream_regra_permite(const Stream *s) {
+  FonteRegraCfg c = regraCfg();
+  if (!s || c.regexModo != FR_REGEX_EXIGIR) return 1;
+  return grupoDaFonte(&c, s) >= 0;
+}
 // A ultima escolha nao achou candidata SO por causa das regras (#202): ha
 // fonte nao excluida, mas nenhuma e permitida. app.c abre a folha de fontes,
 // como o oficial faz quando o auto-play nao acha nada.

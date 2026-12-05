@@ -273,6 +273,7 @@ static int autoParcialPronto(void) {
       ultLembrada = fontepref_escolher(base);
     }
     lembrada = ultLembrada;
+    if (lembrada >= 0 && stream_grupo_regra(lembrada) < 0) lembrada = -1;
     // So vale esperar se o add-on dela pode dar fonte ao automatico. O prazo
     // da pessoa manda (dono, 16/10): Instantaneo nao espera, 3-30 s esperam
     // so ate o prazo, "todos os add-ons" espera ate o add-on responder.
@@ -1357,6 +1358,11 @@ static int tocarFonteGuardada(void) {
   if (!alvo[0] || !fontevolta_pegar(alvo, sessao_usuario(), perfis_ativo(), SDL_GetTicks(), &s))
     return 0;
   if (!stream_filtro_permite(&s)) return 0;
+  if (!stream_regra_permite(&s)) {
+    printf("[fonte] link guardado no cumple la regex: se busca de nuevo\n");
+    fflush(stdout);
+    return 0;
+  }
   if (fontesmortas_idade(&s) >= 0) {
     fontevolta_esquecer_alvo(alvo, sessao_usuario(), perfis_ativo(), "fonte falhou antes");
     return 0;
