@@ -217,7 +217,7 @@ static void nfParental(float tg, float total, const char *classif) {
   if (a <= 0.004f) return;
   gfx_escala_sair(1.0f);
   h = (float)(np + n0) * 36.0f + (float)(np + n0 - 1) * 4.0f;
-  gfx_cor((GfxRect){ x, y, 6.0f, h * a }, 0.5f, NFP_VERM_R, NFP_VERM_G, NFP_VERM_B, a);
+  gfx_cor((GfxRect){ x, y, 6.0f, h * a }, 3.0f / (h * a > 6.0f ? h * a : 6.0f), NFP_VERM_R, NFP_VERM_G, NFP_VERM_B, a);
   if (n0) {
     TxtLinha l = txt_linha(TXT_AJ_NOME, classif, 255, 255, 255, 255);
     txt_desenhar_alpha(l, x + 26.0f, y + (36.0f - l.h) * 0.5f, a);

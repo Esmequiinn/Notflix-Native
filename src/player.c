@@ -6362,6 +6362,8 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
 #endif
 }
 
+#include "player_notflix.inc"
+
 #ifdef NV_TPK
 int video_tpk_capa(void);   // video_tpk.c
 // CAPA DA REABERTURA (DTS/TrueHD convertido). No TS continuo cada seek, a
@@ -6380,6 +6382,12 @@ static void capaReabertura(GfxRect furo, const CatItem *c, Uint32 agora) {
   a += (on ? dt : -dt) / 0.25f;
   if (a > 1.0f) a = 1.0f;
   if (a <= 0.0f) { a = 0.0f; if (usouSeekr) { seekr_ocioso(); usouSeekr = 0; } return; }
+  if (nfPl()) {
+    if (!on) return;
+    gfx_cor(furo, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+    { float ant = gfx_escala(); gfx_escala_sair(1.0f); nfSpinner(960.0f, 540.0f, 104.0f, agora, 1.0f); gfx_escala_sair(ant); }
+    return;
+  }
   if (ajustes_seekr_habilitado() && seekr_tem_chave() && seekr_estado() == SEEKR_PRONTO) {
     double cue = -1;
     seekr_definir_ajuste_ms((long)ajustes_seekr_ajuste_s() * 1000L);
@@ -6396,7 +6404,6 @@ static void capaReabertura(GfxRect furo, const CatItem *c, Uint32 agora) {
 }
 #endif
 
-#include "player_notflix.inc"
 
 void player_desenhar(Uint32 agora) {
   if (!aberto) return;
@@ -6538,7 +6545,7 @@ void player_desenhar(Uint32 agora) {
     GLuint tex = arte ? tex_obter_hero(arte) : 0;   // ocupa a tela inteira
     // ABRINDO A FONTE A TELA E PRETA (pedido do dono, 03/10): sem a arte e sem
     // o logo; quem conta o que acontece e so a ilha do canto.
-    if (player_carregando()) tex = 0;
+    if (player_carregando() || nfPl()) tex = 0;
     if (tex) {
       gfx_tex_aspect_atual = tex_aspecto(arte);
       gfx_rect(tela, tex, GFX_CARD, 0, 0, 0, 0.0f, 0, 0, 0, entrada);
@@ -6553,6 +6560,9 @@ void player_desenhar(Uint32 agora) {
       // abria — e a cada troca de fonte/tentativa.
       gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f,
               (player_carregando() && !player_id_canal()[0] && !saindo) ? 1.0f : entrada);
+    } else if (nfPl()) {
+      gfx_cor(tela, 0.0f, 0.0f, 0.0f, 0.0f, saindo ? entrada : 1.0f);
+      if (!erroFonte && !saindo && !stream_folha_aberta()) nfCarregando(agora);
     } else {
       gfx_cor(tela, 0.0f, 0.04f, 0.04f, 0.05f, entrada);
     }

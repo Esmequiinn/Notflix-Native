@@ -2202,6 +2202,7 @@ int main(int argc, char **argv) {
     esmaecer_quadro(agora, dt,
                     ((player_aberto() || player_mini_ativo()) && player_com_video() &&
                      !player_pausado() && !player_carregando()) ||
+                    (player_aberto() && ajustes_home_layout() == HOME_LAYOUT_NOTFLIX) ||
                     (detail_aberto() && !player_aberto() && trailer_tocando() &&
                      !trailer_pausado()));
     // TELA DE DESCANSO: vitrine/relogio por cima do preto (descanso.h).

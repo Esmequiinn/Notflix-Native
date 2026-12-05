@@ -5839,6 +5839,21 @@ int ajustes_aplicar_blob(const char *json) {
   // chaves do oficial: texto e listas, que valor[] nao guarda.
   fonteregra_do_blob(json);
   fim = json + strlen(json);
+  { char emb[200], val[64];
+    const char *v = NULL;
+    if (js_bruto(json, fim, "stream_auto_play_mode", emb, sizeof emb)) {
+      if (emb[0] == '{') { if (js_bruto(emb, emb + strlen(emb), "value", val, sizeof val)) v = val; }
+      else v = emb;
+    }
+    if (v) {
+      int alvo = (strstr(v, "REGEX") || strstr(v, "regex")) ? 1 : (strstr(v, "FIRST") || strstr(v, "first")) ? 0 : -1;
+      if (alvo >= 0 && valor[AJ_FONTE_REGEX] != alvo) {
+        valor[AJ_FONTE_REGEX] = alvo;
+        mudou++;
+        printf("[fonteregra] conta: modo %s -> regex %s\n", v, alvo ? "exigir" : "desligada");
+        fflush(stdout);
+      }
+    } }
   idiomasDoBlob(json, fim);
   idiomaContaDoBlob(json, fim);
   idiomaResolver(1);
