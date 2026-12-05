@@ -679,11 +679,6 @@ static void pxHlsLocal(unsigned s, const char *rota, const char *abs, char *dst,
   snprintf(dst, n, "http://127.0.0.1:%d/%s?s=%u&u=%s", porta, rota, s, enc);
   free(enc);
 }
-static int pxEhLista(const char *abs) {
-  size_t k = strcspn(abs, "?#");
-  const char *p = strstr(abs, ".m3u");
-  return p && (size_t)(p - abs) < k;
-}
 static long pxInicioLonge(const unsigned char *b, size_t n);
 static unsigned segSessao;
 static int segProxy;
@@ -717,6 +712,7 @@ static int pxSegmentosPeloApp(unsigned sessao, const char *primeiro, const char 
   fflush(stdout);
   return r;
 }
+static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs);
 static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
   size_t n = 0, on = 0, ocap = 0;
   char *fin = malloc(8192), *b, *o = NULL, *linha = malloc(NV_MEDIA_URL_MAX), *abs = malloc(NV_MEDIA_URL_MAX), *loc = malloc(NV_MEDIA_URL_MAX * 3 + 128);
@@ -724,10 +720,16 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
   int variante = 0, direto = 0;
   if (!fin || !linha || !abs || !loc) { pxRecusar(c->s); goto fim; }
   b = pxBaixarTudo(url, cabs, 4u << 20, &n, fin);
+  if (b && n >= 3 && (unsigned char)b[0] == 0xEF && (unsigned char)b[1] == 0xBB && (unsigned char)b[2] == 0xBF) {
+    memmove(b, b + 3, n - 3 + 1);
+    n -= 3;
+  }
   if (!b || n < 7 || strncmp(b, "#EXTM3U", 7)) {
-    printf("[proxy-hls] sessao %u: lista indisponivel (%lu B)\n", c->sessao, (unsigned long)n);
+    printf("[proxy-hls] sessao %u: no es lista (%lu B), se manda como pedazo\n", c->sessao, (unsigned long)n);
     fflush(stdout);
-    free(b); pxRecusar(c->s); goto fim;
+    free(b);
+    pxHlsSegmento(c, url, cabs);
+    goto fim;
   }
   base = fin[0] ? fin : url;
   { const char *q = b;
@@ -738,7 +740,7 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
       else if (k && q[0] != '#') {
         snprintf(linha, NV_MEDIA_URL_MAX, "%.*s", (int)(k < NV_MEDIA_URL_MAX ? k : NV_MEDIA_URL_MAX - 1), q);
         pxJuntar(base, linha, abs, NV_MEDIA_URL_MAX);
-        if (!var && !pxEhLista(abs)) direto = !pxSegmentosPeloApp(c->sessao, abs, cabs);
+        if (!var) direto = !pxSegmentosPeloApp(c->sessao, abs, cabs);
         break;
       }
       q += k;
@@ -766,8 +768,8 @@ static void pxHlsLista(PxConexao *c, const char *url, const char *cabs) {
       pxSaidaPor(&o, &on, &ocap, "\n", 1);
     } else if (linha[0]) {
       pxJuntar(base, linha, abs, NV_MEDIA_URL_MAX);
-      if (!variante && !pxEhLista(abs) && direto) snprintf(loc, NV_MEDIA_URL_MAX * 3 + 128, "%s", abs);
-      else pxHlsLocal(c->sessao, variante || pxEhLista(abs) ? "h.m3u8" : "s.ts", abs, loc, NV_MEDIA_URL_MAX * 3 + 128);
+      if (!variante && direto) snprintf(loc, NV_MEDIA_URL_MAX * 3 + 128, "%s", abs);
+      else pxHlsLocal(c->sessao, variante ? "h.m3u8" : "s.ts", abs, loc, NV_MEDIA_URL_MAX * 3 + 128);
       variante = 0;
       pxSaidaPor(&o, &on, &ocap, loc, strlen(loc));
       pxSaidaPor(&o, &on, &ocap, "\n", 1);
@@ -792,30 +794,82 @@ static long pxInicioLonge(const unsigned char *b, size_t n) {
   }
   return -1;
 }
-static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs) {
-  size_t n = 0;
-  char *fin = malloc(8192), *b;
-  long off;
-  if (!fin) { pxRecusar(c->s); return; }
-  b = pxBaixarTudo(url, cabs, PX_SEG_TETO, &n, fin);
-  free(fin);
-  if (!b) {
-    printf("[proxy-hls] sessao %u: segmento falhou\n", c->sessao);
-    fflush(stdout);
-    pxRecusar(c->s); return;
-  }
-  off = pxInicioLonge((unsigned char *)b, n);
+typedef struct {
+  PxConexao *c;
+  unsigned char *pre;
+  size_t npre;
+  int enviado;
+  int64_t total;
+} PxSeg;
+static long pxInicioFirme(const unsigned char *b, size_t n) {
+  size_t i, lim = n < 65536 ? n : 65536;
+  for (i = 0; i + 376 < n && i < lim; i++)
+    if (b[i] == 0x47 && b[i + 188] == 0x47 && b[i + 376] == 0x47) return (long)i;
+  return -1;
+}
+static int pxSegCabecalho(PxSeg *g, const char *tipo, long off) {
+  char cab[256];
+  if (g->total > 0 && g->total > off)
+    snprintf(cab, sizeof cab, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lld\r\nConnection: close\r\n\r\n",
+             tipo, (long long)(g->total - off));
+  else snprintf(cab, sizeof cab, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nConnection: close\r\n\r\n", tipo);
+  g->enviado = 1;
   if (off > 0) {
     static unsigned avisado;
-    if (avisado != c->sessao) {
-      avisado = c->sessao;
-      printf("[proxy-hls] sessao %u: segmento disfarcado, %ld B removidos\n", c->sessao, off);
+    if (avisado != g->c->sessao) {
+      avisado = g->c->sessao;
+      printf("[proxy-hls] sessao %u: segmento disfarcado, %ld B removidos\n", g->c->sessao, off);
       fflush(stdout);
     }
   }
-  if (off >= 0) pxResponder(c, "video/mp2t", b + off, n - (size_t)off);
-  else pxResponder(c, "application/octet-stream", b, n);
-  free(b);
+  if (!pxEnviar(g->c->s, cab, strlen(cab))) return 0;
+  if (g->c->head) return 0;
+  return g->npre > (size_t)off ? pxEnviar(g->c->s, g->pre + off, g->npre - (size_t)off) : 1;
+}
+static int pxSegRecebe(void *o, const char *d, size_t n) {
+  PxSeg *g = o;
+  long off;
+  if (g->enviado) return pxEnviar(g->c->s, d, n);
+  if (g->npre + n > 65536 + 4096) {
+    size_t cabe = 65536 + 4096 - g->npre;
+    memcpy(g->pre + g->npre, d, cabe);
+    g->npre += cabe;
+    off = pxInicioFirme(g->pre, g->npre);
+    if (!pxSegCabecalho(g, off >= 0 ? "video/mp2t" : "application/octet-stream", off >= 0 ? off : 0)) return 0;
+    return pxEnviar(g->c->s, d + cabe, n - cabe);
+  }
+  memcpy(g->pre + g->npre, d, n);
+  g->npre += n;
+  off = pxInicioFirme(g->pre, g->npre);
+  if (off >= 0) return pxSegCabecalho(g, "video/mp2t", off);
+  return 1;
+}
+static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs) {
+  PxSeg g;
+  int64_t bytes = 0;
+  int st = 0, cross = 0, r;
+  char *fin = malloc(8192);
+  memset(&g, 0, sizeof g);
+  g.c = c;
+  g.pre = malloc(65536 + 4096);
+  if (!fin || !g.pre) { free(fin); free(g.pre); pxRecusar(c->s); return; }
+  r = rede_fluxo64(url, cabs && *cabs ? cabs : NULL, 0, pxSegRecebe, &g, &g.total, &st, NULL, fin, &cross, 20000, &bytes);
+  if (!g.enviado) {
+    if ((r == 0 || r == 1) && st >= 200 && st < 300 && g.npre) {
+      long off = pxInicioLonge(g.pre, g.npre);
+      g.total = (int64_t)g.npre;
+      pxSegCabecalho(&g, off >= 0 ? "video/mp2t" : "application/octet-stream", off >= 0 ? off : 0);
+    } else {
+      printf("[proxy-hls] sessao %u: segmento falhou (HTTP %d)\n", c->sessao, st);
+      fflush(stdout);
+      pxRecusar(c->s);
+    }
+  } else if (r < 0) {
+    printf("[proxy-hls] sessao %u: segmento cortado (HTTP %d, %lld B)\n", c->sessao, st, (long long)bytes);
+    fflush(stdout);
+  }
+  free(fin);
+  free(g.pre);
 }
 
 static void *pxAtender(void *u) {

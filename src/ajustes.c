@@ -5842,8 +5842,12 @@ int ajustes_aplicar_blob(const char *json) {
     fonteregra_do_blob(json);
     fonteregra_regex(depois, sizeof depois);
     fim = json + strlen(json);
-    if (depois[0] && strcmp(antes, depois) && valor[AJ_FONTE_REGEX] == 0 &&
-        !strstr(json, "stream_auto_play_mode")) {
+    char *marca = dados_ler("regex-conta.txt");
+    int nova = strcmp(antes, depois) || !marca;
+    free(marca);
+    if (depois[0] && nova && valor[AJ_FONTE_REGEX] == 0 &&
+        !strstr(json, "\"REGEX_MATCH\"") && !strstr(json, "FIRST_STREAM") && !strstr(json, "\"MANUAL\"")) {
+      dados_gravar("regex-conta.txt", "1");
       valor[AJ_FONTE_REGEX] = 1;
       mudou++;
       printf("[fonteregra] conta: regex nueva sin modo; regex exigir\n");
