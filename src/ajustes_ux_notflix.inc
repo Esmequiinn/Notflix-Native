@@ -180,12 +180,14 @@ static void nfaLinha(int i, float y, float h, int primeiro, int foco, float a) {
   else gfx_cor((GfxRect){ r.x, y + h - 2.0f, r.w, 2.0f }, 0.0f, 38 / 255.0f, 38 / 255.0f, 44 / 255.0f, a);
   vb[0] = 0;
   sub = nfaSubtitulo(i, sbuf, sizeof sbuf);
+  float sh = sub ? 4.0f + txt_bloco_corta(TXT_NF_AJ_SUB, sub, 255, 255, 255, 0, 0, nfaLargTexto(), NFA_SUB_LH, 0.0f, 2) : 0.0f;
+  float vcy = cy - sh * 0.5f;
   if (TELA[i].tipo == IT_OPC) {
     int op = TELA[i].op, tipo = ajTipo(op);
     if (inativa(op)) va = 0.45f;
     rot = i18n(rotuloOpcao(op));
     if (tipo == AJL_TOG) {
-      nfaToggle(op, xd, cy, lig(op), foco, va * a);
+      nfaToggle(op, xd, vcy, lig(op), foco, va * a);
       xd -= 80.0f + 20.0f;
     } else {
       snprintf(vb, sizeof vb, "%s", textoValor(op));
@@ -199,17 +201,16 @@ static void nfaLinha(int i, float y, float h, int primeiro, int foco, float a) {
     seta = 1;
   }
   if (seta) {
-    gfx_icone((GfxRect){ xd - 36.0f, cy - 18.0f, 36.0f, 36.0f }, "aj_chevron-right", cr, cr, cr, 0.76f * va * a);
+    gfx_icone((GfxRect){ xd - 36.0f, vcy - 18.0f, 36.0f, 36.0f }, "aj_chevron-right", cr, cr, cr, 0.76f * va * a);
     xd -= 36.0f + 20.0f;
   }
   if (vb[0]) {
     TxtLinha v = txt_linha_corta(TXT_NF_AJ_VAL, vb, 255, 255, 255, 255, 460.0f);
-    txt_desenhar_tom(v, xd - v.w, cy - v.h * 0.5f, foco ? 0.0f : sr, foco ? 0.0f : sr, foco ? 0.0f : sb, va * a);
+    txt_desenhar_tom(v, xd - v.w, vcy - v.h * 0.5f, foco ? 0.0f : sr, foco ? 0.0f : sr, foco ? 0.0f : sb, va * a);
     xd -= v.w + 24.0f;
   }
   {
     TxtLinha l = txt_linha_corta(TXT_NF_AJ_LIN, rot, 255, 255, 255, 255, xd - tx);
-    float sh = sub ? 4.0f + txt_bloco_corta(TXT_NF_AJ_SUB, sub, 255, 255, 255, 0, 0, nfaLargTexto(), NFA_SUB_LH, 0.0f, 2) : 0.0f;
     ty = cy - (46.0f + sh) * 0.5f;
     txt_desenhar_tom(l, tx, ty + (46.0f - l.h) * 0.5f, cr, cr, cr, va * a);
     if (sub) {

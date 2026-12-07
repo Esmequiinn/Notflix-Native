@@ -5826,7 +5826,7 @@ static int ajustesExtrasAplicar(const char *json, const char *web);
 static char *ajustesWebBlob(const char *json);
 int ajustes_aplicar_blob(const char *json) {
   const char *fim;
-  int i, mudou = 0, reconhecidas = 0;
+  int i, mudou = 0, reconhecidas = 0, temRegex = 0;
   if (!json || !*json || edPerfil) return 0;
   const char *original = json;
   char *web = ajustesWebBlob(json);
@@ -5845,12 +5845,16 @@ int ajustes_aplicar_blob(const char *json) {
     char *marca = dados_ler("regex-conta.txt");
     int nova = strcmp(antes, depois) || !marca;
     free(marca);
-    if (depois[0] && nova && valor[AJ_FONTE_REGEX] == 0 &&
-        !strstr(json, "\"REGEX_MATCH\"") && !strstr(json, "FIRST_STREAM") && !strstr(json, "\"MANUAL\"")) {
+    temRegex = depois[0] != 0;
+    // Ter regex na conta e, por si so, pedir o filtro: o padrao e Exigir, mesmo
+    // que o modo do auto-play da conta seja FIRST (a pessoa so digitou a regex).
+    // So promove a partir de Desligada e so na primeira vez (ou se a regex
+    // mudou): depois disso a escolha feita aqui na TV manda.
+    if (temRegex && nova && valor[AJ_FONTE_REGEX] == 0) {
       dados_gravar("regex-conta.txt", "1");
       valor[AJ_FONTE_REGEX] = 1;
       mudou++;
-      printf("[fonteregra] conta: regex nueva sin modo; regex exigir\n");
+      printf("[fonteregra] conta: regex presente; regex exigir\n");
       fflush(stdout);
     } }
   fim = json + strlen(json);
@@ -5862,6 +5866,10 @@ int ajustes_aplicar_blob(const char *json) {
     }
     if (v) {
       int alvo = (strstr(v, "REGEX") || strstr(v, "regex")) ? 1 : (strstr(v, "FIRST") || strstr(v, "first")) ? 0 : -1;
+      // FIRST com uma regex guardada NAO desliga o filtro: a regex presente ja
+      // pediu Exigir acima. So o modo REGEX da conta, ou o FIRST sem regex,
+      // mexe no valor aqui.
+      if (alvo == 0 && temRegex) alvo = -1;
       if (alvo >= 0 && valor[AJ_FONTE_REGEX] != alvo) {
         valor[AJ_FONTE_REGEX] = alvo;
         mudou++;
