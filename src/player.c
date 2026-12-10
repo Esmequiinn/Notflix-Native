@@ -997,15 +997,6 @@ static void erroEscolher(int i) {
   else { saindo = 1; pediuSair = 1; }
 #endif
 }
-static const char *resolverFonte(const char *url, char *px, size_t n) {
-  static char marcada[NV_MEDIA_URL_MAX + 8];
-  if (url && !ehCanal() && proxyts_disponivel() && proxyts_hls_candidata(url, video_cabecalhos())) {
-    proxyts_definir_cabecalhos(video_cabecalhos());
-    snprintf(marcada, sizeof marcada, "%s%s", PROXYTS_HLS, url);
-    return proxyts_resolver(marcada, px, n);
-  }
-  return proxyts_resolver(url, px, n);
-}
 void player_definir_tentativa(int n, int max) { tentativaN = n; tentativaM = max; }
 #ifdef NV_TPK
 int video_tpk_convertendo(void);   // video_tpk.c
@@ -1991,7 +1982,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
   loadEm = SDL_GetTicks();
   { char px[96];
     if (url && *url) { memlog_evento("load"); memQuadroPendente = 1; }
-    comVideo = (url && *url && video_tocar(resolverFonte(url, px, sizeof px))); }
+    comVideo = (url && *url && video_tocar(proxyts_resolver(url, px, sizeof px))); }
   zerarAssistido();
   mkvass_video_aberto(comVideo);
   legsync_auto_habilitar(ajustes_legenda_sync_auto());
@@ -2198,12 +2189,12 @@ static void tocarFonteInterno(const char *url) {
       if (ponto > 0.0) marco("abrir: ponto salvo vai na abertura (segundos)");
       else marco("abrir: ponto salvo vai na abertura (percentual)");
     }
-    comVideo = video_tocar_retomada(resolverFonte(url, px, sizeof px),
+    comVideo = video_tocar_retomada(proxyts_resolver(url, px, sizeof px),
                                     retomadaNaPreparacao ? ponto : 0.0,
                                     retomadaNaPreparacao && retomarFonteSeg < 0.0 && ponto <= 0.0 ? retomarPct : 0.0);
     if (!comVideo) retomadaNaPreparacao = 0;
 #else
-    comVideo = video_tocar(resolverFonte(url, px, sizeof px));
+    comVideo = video_tocar(proxyts_resolver(url, px, sizeof px));
 #endif
   }
   zerarAssistido();
