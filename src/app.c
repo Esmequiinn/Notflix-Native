@@ -3511,18 +3511,30 @@ static void tentarProximaFonteVOD(void) {
   }
   if (atual >= 0 && !fonteVODSegunda) {
     const Stream *s = stream_item(atual);
-    const char *alt = s && s->url[0] ? fonteresolv_url(s->url) : NULL;
-    if (alt && *alt) {
-      double pos = video_pos();
-      fonteVODSegunda = 1;
-      fonteVODRetentou = 1;
-      if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
-      player_voltar_a_esperar();
-      player_definir_fonte(alt);
-      fonteVODDesde = SDL_GetTicks();
-      printf("[fonte] segunda forma: URL final resolvida (motivo=%d)\n", motivo);
-      fflush(stdout);
-      return;
+    if (s && s->url[0] && !proxyts_e_url(s->url)) {
+      const char *resolvida = fonteresolv_url(s->url);
+      const char *base = resolvida && *resolvida ? resolvida : s->url;
+      const char *nova = NULL;
+      char alvo[NV_MEDIA_URL_MAX];
+      int httpish = !strncmp(base, "http://", 7) || !strncmp(base, "https://", 8);
+      int hls = strstr(base, ".m3u8") != NULL;
+      if (s->cabecalhos[0] && httpish && !hls) {
+        proxyts_definir_cabecalhos(s->cabecalhos);
+        if (proxyts_url_prog(base, alvo, sizeof alvo)) nova = alvo;
+      }
+      if (!nova && resolvida && *resolvida) nova = resolvida;
+      if (nova) {
+        double pos = video_pos();
+        fonteVODSegunda = 1;
+        fonteVODRetentou = 1;
+        if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
+        player_voltar_a_esperar();
+        player_definir_fonte(nova);
+        fonteVODDesde = SDL_GetTicks();
+        printf("[fonte] segunda forma (motivo=%d)\n", motivo);
+        fflush(stdout);
+        return;
+      }
     }
   }
   // A post-open player failure is not a dead URL. Retry this candidate once

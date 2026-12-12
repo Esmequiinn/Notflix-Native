@@ -35,6 +35,7 @@ void proxyts_parar(void);
 #define PROXYTS_HLS "nvhls:"
 const char *proxyts_resolver(const char *url, char *buf, size_t n);
 int  proxyts_url_hls(const char *fonte, char *saida, size_t n);
+int  proxyts_url_prog(const char *fonte, char *saida, size_t n);
 int  proxyts_hls_candidata(const char *url, const char *cabs);
 // 1 quando `url` e uma URL deste proxy.
 int  proxyts_e_url(const char *url);

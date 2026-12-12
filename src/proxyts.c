@@ -37,6 +37,7 @@ void proxyts_definir_cabecalhos(const char *c) { (void)c; }
 int  proxyts_redirecionou(void) { return 0; }
 int  proxyts_disponivel(void) { return 0; }
 int  proxyts_url(const char *f, char *s, size_t n) { (void)f; (void)s; (void)n; return 0; }
+int  proxyts_url_prog(const char *f, char *s, size_t n) { (void)f; (void)s; (void)n; return 0; }
 void proxyts_parar(void) {}
 int  proxyts_e_url(const char *u) { (void)u; return 0; }
 const char *proxyts_resolver(const char *url, char *buf, size_t n) {
@@ -83,6 +84,10 @@ static char fonteAtual[NV_MEDIA_URL_MAX];
 static char cabsPendentes[512], cabsAtual[512];
 static atomic_uint sessaoAtual, sessaoRedirecionada;
 static int modoHls;
+static unsigned progSessao;
+static int64_t progTotal = -1;
+static char progFinal[NV_MEDIA_URL_MAX];
+static char progMime[96];
 // O download do segmento em curso, para a troca de canal cortar na hora (a
 // conta de 1 tela recusaria o canal novo com o velho ainda baixando).
 static volatile int *cancelarEmCurso;
@@ -872,6 +877,86 @@ static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs) {
   free(g.pre);
 }
 
+typedef struct { PxConexao *c; int64_t resta; } PxProg;
+
+static int pxSinkStop(void *o, const char *d, size_t n) { (void)o; (void)d; (void)n; return 0; }
+
+static int pxSinkCliente(void *o, const char *d, size_t n) {
+  PxProg *p = o;
+  PxConexao *c = p->c;
+  size_t enviar = n;
+  if (__atomic_load_n(&c->cancelar, __ATOMIC_ACQUIRE) || atomic_load(&sessaoAtual) != c->sessao) return 0;
+  if (p->resta >= 0) {
+    if (p->resta == 0) return 0;
+    if ((int64_t)enviar > p->resta) enviar = (size_t)p->resta;
+  }
+  if (!pxEnviar(c->s, d, enviar)) return 0;
+  if (p->resta >= 0) { p->resta -= (int64_t)enviar; if (p->resta == 0) return 0; }
+  return 1;
+}
+
+static void pxProgPreparar(PxConexao *c, const char *cabs) {
+  char copia[512], fin[NV_MEDIA_URL_MAX], mime[96];
+  const char *v[8];
+  int status = 0;
+  long corpo = -1;
+  int64_t total = -1, bytes = 0;
+  volatile int cancel = 0;
+  pthread_mutex_lock(&trava);
+  if (progSessao == c->sessao && progFinal[0]) { pthread_mutex_unlock(&trava); return; }
+  pthread_mutex_unlock(&trava);
+  fin[0] = 0; mime[0] = 0;
+  snprintf(copia, sizeof copia, "%s", cabs);
+  if (!rede_url_final_tipo(c->fonte, 8, pxVetor(copia, v), fin, sizeof fin, &status, mime, sizeof mime, &corpo))
+    fin[0] = 0;
+  rede_fluxo64(fin[0] ? fin : c->fonte, cabs, 0, pxSinkStop, NULL, &total, &status, &cancel, NULL, NULL, 8000, &bytes);
+  pthread_mutex_lock(&trava);
+  if (atomic_load(&sessaoAtual) == c->sessao) {
+    progSessao = c->sessao;
+    snprintf(progFinal, sizeof progFinal, "%s", fin[0] ? fin : c->fonte);
+    snprintf(progMime, sizeof progMime, "%s", mime[0] ? mime : "video/mp4");
+    progTotal = total;
+  }
+  pthread_mutex_unlock(&trava);
+}
+
+static void pxServirProg(PxConexao *c, const char *cabs, long long start, long long end, int temRange) {
+  char cabeca[512], mime[96], alvo[NV_MEDIA_URL_MAX];
+  int64_t total, bytes = 0;
+  int status = 0;
+  PxProg pr;
+  pxProgPreparar(c, cabs);
+  pthread_mutex_lock(&trava);
+  total = progSessao == c->sessao ? progTotal : -1;
+  snprintf(mime, sizeof mime, "%s", progMime[0] ? progMime : "video/mp4");
+  snprintf(alvo, sizeof alvo, "%s", progSessao == c->sessao && progFinal[0] ? progFinal : c->fonte);
+  pthread_mutex_unlock(&trava);
+  pr.c = c;
+  if (total >= 0 && temRange) {
+    long long fim = end >= 0 && end < total ? end : total - 1;
+    if (start < 0) start = 0;
+    if (start > fim) start = fim;
+    pr.resta = fim - start + 1;
+    snprintf(cabeca, sizeof cabeca,
+      "HTTP/1.1 206 Partial Content\r\nContent-Type: %s\r\nAccept-Ranges: bytes\r\n"
+      "Content-Range: bytes %lld-%lld/%lld\r\nContent-Length: %lld\r\nConnection: close\r\n\r\n",
+      mime, start, fim, (long long)total, (long long)pr.resta);
+  } else if (total >= 0) {
+    start = 0; pr.resta = total;
+    snprintf(cabeca, sizeof cabeca,
+      "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nAccept-Ranges: bytes\r\nContent-Length: %lld\r\n"
+      "Connection: close\r\n\r\n", mime, (long long)total);
+  } else {
+    start = 0; pr.resta = -1;
+    snprintf(cabeca, sizeof cabeca,
+      "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n", mime);
+  }
+  printf("[proxy-prog] sessao %u: GET desde %lld (total %lld)\n", c->sessao, start, (long long)total);
+  fflush(stdout);
+  if (!pxEnviar(c->s, cabeca, strlen(cabeca)) || c->head) return;
+  rede_fluxo64(alvo, cabs, start, pxSinkCliente, &pr, &total, &status, &c->cancelar, NULL, NULL, 20000, &bytes);
+}
+
 static void *pxAtender(void *u) {
   PxConexao *c = u;
   char req[4096], cab[512], cabs[512];
@@ -908,6 +993,30 @@ static void *pxAtender(void *u) {
         else pxHlsLista(c, u, cabs);
         free(u);
       } else pxRecusar(c->s);
+      goto sair;
+    }
+  }
+  { int ini = !strncmp(req, "GET /", 5) ? 5 : !strncmp(req, "HEAD /", 6) ? 6 : 0;
+    if (c->fonte[0] && ini && !strncmp(req + ini, "v.bin", 5)) {
+      long long start = 0, end = -1;
+      int temRange = 0;
+      const char *p = req, *rg = NULL;
+      while ((p = strchr(p, '\n')) != NULL) {
+        p++;
+        if (!strncasecmp(p, "Range:", 6)) { rg = p + 6; break; }
+      }
+      if (rg) {
+        while (*rg == ' ' || *rg == '\t') rg++;
+        if (!strncmp(rg, "bytes=", 6)) {
+          const char *d;
+          rg += 6;
+          temRange = 1;
+          start = strtoll(rg, NULL, 10);
+          d = strchr(rg, '-');
+          if (d && d[1] && d[1] != '\r' && d[1] != '\n') end = strtoll(d + 1, NULL, 10);
+        }
+      }
+      pxServirProg(c, cabs, start, end, temRange);
       goto sair;
     }
   }
@@ -1093,6 +1202,28 @@ int proxyts_url_hls(const char *fonte, char *saida, size_t n) {
   return 1;
 }
 
+int proxyts_url_prog(const char *fonte, char *saida, size_t n) {
+  unsigned s;
+  if (!fonte || !fonte[0] || !saida || n < 48) return 0;
+  pthread_mutex_lock(&trava);
+  if (!pxSubir()) { pthread_mutex_unlock(&trava); return 0; }
+  if (cancelarEmCurso) __atomic_store_n(cancelarEmCurso, 1, __ATOMIC_RELEASE);
+  pxFluxoParar();
+  snprintf(fonteAtual, sizeof fonteAtual, "%s", fonte);
+  snprintf(cabsAtual, sizeof cabsAtual, "%s", cabsPendentes);
+  modoHls = 0;
+  progSessao = 0;
+  progFinal[0] = 0;
+  progMime[0] = 0;
+  progTotal = -1;
+  s = atomic_fetch_add(&sessaoAtual, 1) + 1;
+  pthread_mutex_unlock(&trava);
+  snprintf(saida, n, "http://127.0.0.1:%d/v.bin?s=%u", porta, s);
+  printf("[proxy-prog] sessao %u: fonte progressiva com cabecalhos\n", s);
+  fflush(stdout);
+  return 1;
+}
+
 void proxyts_parar(void) {
   pthread_mutex_lock(&trava);
   if (cancelarEmCurso) __atomic_store_n(cancelarEmCurso, 1, __ATOMIC_RELEASE);
@@ -1104,10 +1235,12 @@ void proxyts_parar(void) {
 }
 
 int proxyts_e_url(const char *url) {
-  return url && !strncmp(url, "http://127.0.0.1:", 17) && (strstr(url, "/live.ts?s=") || strstr(url, "/h.m3u8?s="));
+  return url && !strncmp(url, "http://127.0.0.1:", 17) &&
+         (strstr(url, "/live.ts?s=") || strstr(url, "/h.m3u8?s=") || strstr(url, "/v.bin?s="));
 }
 
 const char *proxyts_resolver(const char *url, char *buf, size_t n) {
+  if (proxyts_e_url(url)) return url;
   if (url && !strncmp(url, PROXYTS_HLS, 6)) {
     if (proxyts_url_hls(url + 6, buf, n)) return buf;
     return url + 6;
