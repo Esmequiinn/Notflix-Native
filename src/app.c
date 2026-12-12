@@ -38,6 +38,7 @@
 #include "dados.h"
 #include "fonteescolha.h"
 #include "fontesonda.h"
+#include "fonteresolv.h"
 #include "fonteantecipa.h"
 #include "fonteregra.h"
 #include "proximopreparo.h"
@@ -458,6 +459,7 @@ static Uint32 canalFonteDesde;            // quando a fonte atual foi pedida
 static int    fonteVODAutomatica;
 static int    fonteVODTentativas;
 static int    fonteVODRetentou;
+static int    fonteVODSegunda;
 // Retomar pela fonte guardada em curso (tocarFonteGuardada); 0 = caminho normal.
 static int    voltaAtiva;
 static Stream voltaFonte;  // fonte aberta fora da lista; vive alem da conferencia
@@ -514,8 +516,10 @@ static void marcarFonteMorta(int indice) {
 // A fonte que vai para o player e outra candidata: a prova recomeca.
 static void definirFonteVOD(const char *url) {
   fonteVODRetentou = 0;
+  fonteVODSegunda = 0;
   vodRenovou = 0;
   provaZerar(); player_definir_fonte(url);
+  fonteresolv_iniciar(url, video_cabecalhos());
 }
 #define CANAL_FONTE_PRAZO_MS 25000
 // PRAZO CURTO para fonte que JA PROVOU estar ruim. A conferencia de playlist
@@ -730,6 +734,7 @@ static void limparFonteVOD(void) {
   buscaNextAlvo[0] = 0;
   fonteVODTentativas = 0;
   fonteVODRetentou = 0;
+  fonteVODSegunda = 0;
   provaZerar();
   fonteVODDesde = 0;
   fonteManualDesde = 0;
@@ -3503,6 +3508,22 @@ static void tentarProximaFonteVOD(void) {
       printf("[fonte] failover: fonte %d falhou (motivo=%d); verificando rota seguinte\n", atual, motivo);
     }
     return;
+  }
+  if (atual >= 0 && !fonteVODSegunda) {
+    const Stream *s = stream_item(atual);
+    const char *alt = s && s->url[0] ? fonteresolv_url(s->url) : NULL;
+    if (alt && *alt) {
+      double pos = video_pos();
+      fonteVODSegunda = 1;
+      fonteVODRetentou = 1;
+      if (pos >= 0.0 && isfinite(pos)) player_definir_retomada_fonte(pos);
+      player_voltar_a_esperar();
+      player_definir_fonte(alt);
+      fonteVODDesde = SDL_GetTicks();
+      printf("[fonte] segunda forma: URL final resolvida (motivo=%d)\n", motivo);
+      fflush(stdout);
+      return;
+    }
   }
   // A post-open player failure is not a dead URL. Retry this candidate once
   // without consuming another selection slot, then keep sibling links eligible.
