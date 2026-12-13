@@ -461,6 +461,7 @@ static int ajSegmentada(int op) {
   if (op < 0 || ajIptvMenu(op) || ajTipo(op) != AJL_ESC || op == AJ_LEG_LINGUA || op == AJ_LEG_LINGUA2 || op == AJ_AUD_LINGUA || op == AJ_AUD_LINGUA2 || op == AJ_FUNDO ||
       op == AJ_INTERFACE_MODO /* o seletor com alvos proprios permite sair de TV usando so o toque */ ||
       op == AJ_FONTE_REGEX /* o nome e longo e varia por idioma: o painel mostra as tres opcoes sempre */ ||
+      op == AJ_TRAILER_FONTE /* quatro fontes e rotulos longos: sempre no painel */ ||
       op == AJ_LOGO_APP /* abre o seletor com miniaturas de 64 px, como o icone do app */) return 0;
   n = nValores(op);
   if (n < 2 || n > 3 || !OPCOES[op].valores) return 0;

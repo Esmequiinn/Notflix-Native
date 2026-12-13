@@ -10285,12 +10285,10 @@ static int nValores(int op) {
   if (op == AJ_PLAYER_EXTERNO) return 3 + ppN();
   if (op == AJ_PLAYER_ANIME) return 4 + ppN();
   if (op == AJ_URL_LISTA) return 1 + urlN;
-#ifndef __EMSCRIPTEN__
-  // "YouTube" (o 4o valor) so toca no .wgt da Samsung (trailerfonte.c, existe).
-  // Aqui ele era escolhivel e deixava a TV sem trailer nenhum: sem trailer no
-  // destaque e sem botao Trailer na pagina (#204, log da 1.6.5: "detalhe: sem
-  // trailer (ajuste 3, apple tem, imdb tem, youtube n/a)"). Fora da lista, o 3
-  // ja gravado le como fora da faixa e fica o padrao, Automatico (limita).
+#if !defined(__EMSCRIPTEN__) && !defined(NV_TPK)
+  // "YouTube" (o 4o valor) nao toca na LG/VIDAA nativa (sem onde extrair o
+  // player). No .tpk da Samsung o trailerytb.c extrai o MP4/HLS e o video_tocar
+  // o reproduz (e no Automatico ele e a primeira fonte), entao la fica na lista.
   if (op == AJ_TRAILER_FONTE) return 3;
 #endif
   return OPCOES[op].n;

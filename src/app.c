@@ -3518,7 +3518,10 @@ static void tentarProximaFonteVOD(void) {
       char alvo[NV_MEDIA_URL_MAX];
       int httpish = !strncmp(base, "http://", 7) || !strncmp(base, "https://", 8);
       int hls = strstr(base, ".m3u8") != NULL;
-      if (s->cabecalhos[0] && httpish && !hls) {
+      const char *corte = strpbrk(base, "?#");
+      size_t nbase = corte ? (size_t)(corte - base) : strlen(base);
+      int ehTs = nbase >= 3 && !strncasecmp(base + nbase - 3, ".ts", 3);
+      if ((s->cabecalhos[0] || ehTs) && httpish && !hls) {
         proxyts_definir_cabecalhos(s->cabecalhos);
         if (proxyts_url_prog(base, alvo, sizeof alvo)) nova = alvo;
       }
