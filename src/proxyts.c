@@ -931,8 +931,14 @@ static void pxServirProg(PxConexao *c, const char *cabs, long long start, long l
   snprintf(mime, sizeof mime, "%s", progMime[0] ? progMime : "video/mp4");
   snprintf(alvo, sizeof alvo, "%s", progSessao == c->sessao && progFinal[0] ? progFinal : c->fonte);
   pthread_mutex_unlock(&trava);
-  { const char *q = strpbrk(c->fonte, "?#"); size_t fim = q ? (size_t)(q - c->fonte) : strlen(c->fonte);
-    if (fim >= 3 && !strncasecmp(c->fonte + fim - 3, ".ts", 3)) snprintf(mime, sizeof mime, "video/mp2t"); }
+  { const char *q = strpbrk(alvo, "?#"); size_t fim = q ? (size_t)(q - alvo) : strlen(alvo);
+    if ((fim >= 5 && !strncasecmp(alvo + fim - 5, ".m3u8", 5)) || strstr(mime, "mpegurl")) {
+      char red[NV_MEDIA_URL_MAX + 96];
+      snprintf(red, sizeof red, "HTTP/1.1 302 Found\r\nLocation: %s\r\nConnection: close\r\n\r\n", alvo);
+      pxEnviar(c->s, red, strlen(red));
+      return;
+    }
+    if (fim >= 3 && !strncasecmp(alvo + fim - 3, ".ts", 3)) snprintf(mime, sizeof mime, "video/mp2t"); }
   pr.c = c;
   if (total >= 0 && temRange) {
     long long fim = end >= 0 && end < total ? end : total - 1;

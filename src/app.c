@@ -514,6 +514,21 @@ static void marcarFonteMorta(int indice) {
   else stream_vod_falhou(indice);
 }
 // A fonte que vai para o player e outra candidata: a prova recomeca.
+static int vodRotearProxy(const char *url, size_t nb) {
+  const char *p, *ponto = NULL, *barra = NULL;
+  size_t el;
+  if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
+  if (proxyts_e_url(url)) return 0;
+  for (p = url; p < url + nb; p++) { if (*p == '.') ponto = p; else if (*p == '/') barra = p; }
+  if (!ponto || (barra && ponto < barra)) return 1;
+  el = (size_t)(url + nb - ponto);
+  if (el == 3 && !strncasecmp(ponto, ".ts", 3)) return 1;
+  if ((el == 5 && !strncasecmp(ponto, ".m3u8", 5)) || (el == 4 && !strncasecmp(ponto, ".mpd", 4))) return 0;
+  if ((el == 4 && (!strncasecmp(ponto, ".mp4", 4) || !strncasecmp(ponto, ".mkv", 4) ||
+                   !strncasecmp(ponto, ".mov", 4) || !strncasecmp(ponto, ".avi", 4))) ||
+      (el == 5 && !strncasecmp(ponto, ".webm", 5))) return 0;
+  return 1;
+}
 static void definirFonteVOD(const char *url) {
   const char *alvo = url, *corte;
   char px[NV_MEDIA_URL_MAX];
@@ -524,8 +539,7 @@ static void definirFonteVOD(const char *url) {
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
-  if (url && (!strncmp(url, "http://", 7) || !strncmp(url, "https://", 8)) &&
-      !proxyts_e_url(url) && nb >= 3 && !strncasecmp(url + nb - 3, ".ts", 3)) {
+  if (vodRotearProxy(url, nb)) {
     proxyts_definir_cabecalhos(video_cabecalhos());
     if (proxyts_url_prog(url, px, sizeof px)) {
       alvo = px;
