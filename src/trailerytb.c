@@ -120,7 +120,7 @@ static void configurar(int forcar, char *chave, size_t tc, char *visitante, size
   pthread_mutex_lock(&cfgTrava);
   if (forcar || !cfgEm || agora - cfgEm >= cfgTtl) {
     static const char *const cabs[] = {
-      "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+      "User-Agent: Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36",
       "Accept-Language: en-US,en;q=0.9",
       NULL };
     char *pagina = rede_baixar_com("https://www.youtube.com/watch?v=dQw4w9WgXcQ&hl=en", 12, cabs);
@@ -218,11 +218,11 @@ static void progressivo(const char *corpo, char *dst, size_t tam) {
 static int pedirCliente(const char *yt, const Cliente *c, const char *chave, const char *visitante,
                         Entrada *e, int *login, int *barrado) {
   char url[256], corpoPedido[1024], nomeCab[64], versaoCab[64], uaCab[256], visCab[300], status[48] = "", motivo[256] = "";
-  const char *cabs[7];
+  const char *cabs[9];
   char *corpo;
   int st = 0, k = 0;
   const char *ps;
-  snprintf(url, sizeof url, "https://www.youtube.com/youtubei/v1/player?key=%s", chave);
+  snprintf(url, sizeof url, "https://www.youtube.com/youtubei/v1/player?key=%s&prettyPrint=false", chave);
   snprintf(corpoPedido, sizeof corpoPedido,
            "{\"videoId\":\"%s\",\"contentCheckOk\":true,\"racyCheckOk\":true,\"context\":{\"client\":%s},"
            "\"playbackContext\":{\"contentPlaybackContext\":{\"html5Preference\":\"HTML5_PREF_WANTS\"}}}",
@@ -234,6 +234,8 @@ static int pedirCliente(const char *yt, const Cliente *c, const char *chave, con
   cabs[k++] = nomeCab;
   cabs[k++] = versaoCab;
   cabs[k++] = uaCab;
+  cabs[k++] = "Origin: https://www.youtube.com";
+  cabs[k++] = "Accept-Language: en-US,en;q=0.9";
   if (visitante[0]) { snprintf(visCab, sizeof visCab, "X-Goog-Visitor-Id: %s", visitante); cabs[k++] = visCab; }
   cabs[k] = NULL;
   corpo = rede_postar_st(url, 10, cabs, corpoPedido, &st);
