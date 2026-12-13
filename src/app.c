@@ -515,10 +515,24 @@ static void marcarFonteMorta(int indice) {
 }
 // A fonte que vai para o player e outra candidata: a prova recomeca.
 static void definirFonteVOD(const char *url) {
+  const char *alvo = url, *corte;
+  char px[NV_MEDIA_URL_MAX];
+  size_t nb;
   fonteVODRetentou = 0;
   fonteVODSegunda = 0;
   vodRenovou = 0;
-  provaZerar(); player_definir_fonte(url);
+  provaZerar();
+  corte = url ? strpbrk(url, "?#") : NULL;
+  nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
+  if (url && (!strncmp(url, "http://", 7) || !strncmp(url, "https://", 8)) &&
+      !proxyts_e_url(url) && nb >= 3 && !strncasecmp(url + nb - 3, ".ts", 3)) {
+    proxyts_definir_cabecalhos(video_cabecalhos());
+    if (proxyts_url_prog(url, px, sizeof px)) {
+      alvo = px;
+      fonteVODSegunda = 1;
+    }
+  }
+  player_definir_fonte(alvo);
   fonteresolv_iniciar(url, video_cabecalhos());
 }
 #define CANAL_FONTE_PRAZO_MS 25000
