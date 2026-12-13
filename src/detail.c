@@ -401,6 +401,9 @@ static int    trailerTentado = 0;
 // proximo degrau uma vez.
 static int    trailerEtapa = 0;
 static Uint32 trailerPrazo = 0;
+static int    trailerCheiaPend = 0;
+static int    trailerCheiaKPend = 0;
+static Uint32 trailerCheiaPrazoPend = 0;
 #ifdef NV_TRAILER_ESCADA
 // 1 = the chain began with the dubbed YouTube trailer: fallback is Apple -> IMDb.
 static int    trailerDublado = 0;
@@ -2770,6 +2773,14 @@ static void tocarTrailerCheio(int k) {
     trailerEtapa = 0; trailerPrazo = 0;
     trailer_abrir(extras_trailer_yt(k), tela, ajustes_trailer_som(), 1);
   }
+#elif defined(NV_TPK)
+  else if (trailer_suportado()) {
+    trailerCheiaPend = 1;
+    trailerCheiaKPend = k;
+    trailerCheiaPrazoPend = SDL_GetTicks() + 12000;
+    printf("[trailer] detalhe: fonte ainda extraindo, aguardando para tela cheia\n");
+    fflush(stdout);
+  }
 #else
   else extras_trailer_abrir(k);
 #endif
@@ -3817,6 +3828,31 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // topo com o heroi a mostra: rolar, abrir uma ficha, um menu ou sair fecha
   // o video e a arte volta. Em tela cheia (botao) a regra e outra: so o
   // teclado fecha.
+  if (trailerCheiaPend) {
+    if (saindo || player_aberto()) trailerCheiaPend = 0;
+    else if (trailer_aberto() && trailer_cheia()) trailerCheiaPend = 0;
+    else {
+      int qualp = 0;
+      const char *up = trailer_suportado() ? trailerFonte(trailerCheiaKPend, &qualp, 1) : NULL;
+      if (up) {
+        GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+        trailerCheiaPend = 0;
+        if (trailer_aberto()) trailer_fechar();
+        trailerEtapa = 0; trailerPrazo = 0;
+        trailer_abrir(up, tela, ajustes_trailer_som(), 1);
+#ifdef NV_TRAILER_ESCADA
+        trailerEtapa = qualp;
+        trailerDublado = qualp == TRF_YOUTUBE;
+        trailerEtapaCheia = 1;
+        trailerPrazo = SDL_GetTicks() + NV_TRAILER_PREPARA_MS;
+#endif
+      } else if ((Sint32)(SDL_GetTicks() - trailerCheiaPrazoPend) >= 0) {
+        trailerCheiaPend = 0;
+        printf("[trailer] detalhe: extracao nao respondeu a tempo para tela cheia\n");
+        fflush(stdout);
+      }
+    }
+  }
   if (trailer_suportado()) {
     int topo = !saindo && nivel == 0 && !pessoaAberta && !episodios_menu_aberto() &&
                !trocaarte_aberto() &&

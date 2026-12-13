@@ -237,8 +237,14 @@ static int pedirCliente(const char *yt, const Cliente *c, const char *chave, con
   if (visitante[0]) { snprintf(visCab, sizeof visCab, "X-Goog-Visitor-Id: %s", visitante); cabs[k++] = visCab; }
   cabs[k] = NULL;
   corpo = rede_postar_st(url, 10, cabs, corpoPedido, &st);
-  if (st == 429) { free(corpo); *barrado = 1; return 0; }
-  if (!corpo || st < 200 || st >= 300) { free(corpo); return 0; }
+  if (st == 429) {
+    printf("[trailer] ytb cli=%s http=429 bloqueado\n", c->numero); fflush(stdout);
+    free(corpo); *barrado = 1; return 0;
+  }
+  if (!corpo || st < 200 || st >= 300) {
+    printf("[trailer] ytb cli=%s http=%d corpo=%d\n", c->numero, st, corpo ? (int)strlen(corpo) : -1); fflush(stdout);
+    free(corpo); return 0;
+  }
   ps = strstr(corpo, "\"playabilityStatus\"");
   if (ps) {
     const char *ab = strchr(ps, '{');
@@ -247,18 +253,26 @@ static int pedirCliente(const char *yt, const Cliente *c, const char *chave, con
     js_texto(ps, pf, "reason", motivo, sizeof motivo);
   }
   if (!strcmp(status, "LOGIN_REQUIRED")) {
+    printf("[trailer] ytb cli=%s login_required %.50s\n", c->numero, motivo); fflush(stdout);
     if (strstr(motivo, "bot")) *barrado = 1;
     else (*login)++;
     free(corpo);
     return 0;
   }
-  if (status[0] && strcmp(status, "OK")) { free(corpo); return 0; }
+  if (status[0] && strcmp(status, "OK")) {
+    printf("[trailer] ytb cli=%s play=%s %.50s\n", c->numero, status, motivo); fflush(stdout);
+    free(corpo); return 0;
+  }
   if (js_texto(corpo, NULL, "hlsManifestUrl", e->mestre, sizeof e->mestre) && e->mestre[0]) {
     free(corpo);
     variantes(e->mestre, c->agente, e);
+    printf("[trailer] ytb cli=%s hls ok, %d variante(s) avc1\n", c->numero, e->n); fflush(stdout);
     return 1;
   }
-  progressivo(corpo, e->mestre, sizeof e->mestre);
+  { int temFmt = strstr(corpo, "\"formats\"") != NULL, temAdap = strstr(corpo, "\"adaptiveFormats\"") != NULL;
+    progressivo(corpo, e->mestre, sizeof e->mestre);
+    printf("[trailer] ytb cli=%s sem hls (formats=%d adaptive=%d) prog=%s\n",
+           c->numero, temFmt, temAdap, e->mestre[0] ? "avc1" : "nenhum"); fflush(stdout); }
   free(corpo);
   return e->mestre[0] != 0;
 }
