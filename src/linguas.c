@@ -118,6 +118,10 @@ static const char *familia(const char *c, char *buf) {
     // legendas): ja->"jp", cs->"cz", nl->"du", el->"gr", id->"in", ms->"ma".
     // Nenhum deles e codigo ISO de outro idioma.
     { "jp","ja" },{ "cz","cs" },{ "du","nl" },{ "gr","el" },{ "in","id" },{ "ma","ms" },
+    // Espanhol que o .ts dos addons (DeepFlix) e o player da Samsung etiquetam
+    // fora do ISO: "esa"/"esl"/"spl" (espanhol latino) e "lat". Sem isto a faixa
+    // dublada ficava como "ESA" crua e a escolha automatica caia no ingles.
+    { "esa","es" },{ "esl","es" },{ "spl","es" },{ "lat","es" },{ "es-la","es" },{ "es-419","es" },
     // #429: servo-croata. "hbs"/"sh" e o codigo conjunto que muitos MKV usam
     // para croata, servio e bosnio; ling_casa trata "sh" como os tres.
     { "bos","bs" },{ "hbs","sh" },
