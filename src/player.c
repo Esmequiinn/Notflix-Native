@@ -5829,11 +5829,11 @@ static void desenharAcoesEpisodioCorpo(void){
     const char *rot=tipo==INTRO_RESUMO?"Pular resumo":
                     tipo==INTRO_CREDITOS?"Pular cr\xc3\xa9" "ditos":"Pular abertura";
     int sel=(skipFoco&&visivel)||!visivel;
-    TxtLinha t=txt_linha(TXT_G21B,rot,255,255,255,255);
-    const float h=64.0f;
-    float w=22.0f+26.0f+12.0f+(float)t.w+28.0f;
-    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_MARGEM-w : PLR_MARGEM, ya=NV_VTELA_H-120.0f;
-    float xb=NV_VTELA_W-PLR_MARGEM-w, yb=transporteBarraY()-36.0f-h;
+    TxtLinha t=txt_linha(TXT_G26B,rot,255,255,255,255);
+    const float h=80.0f;
+    float w=28.0f+30.0f+14.0f+(float)t.w+34.0f;
+    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_MARGEM-w : PLR_MARGEM, ya=NV_VTELA_H-128.0f;
+    float xb=NV_VTELA_W-PLR_MARGEM-w, yb=transporteBarraY()-64.0f-h;
     GfxRect p={xa+(xb-xa)*k,ya+(yb-ya)*k,w,h};
     int tinta=sel?plrui_tinta():243;
     float kt=tinta/255.0f;
@@ -5841,9 +5841,9 @@ static void desenharAcoesEpisodioCorpo(void){
     if(!visivel) gfx_veu_css((GfxRect){0,NV_VTELA_H-300.0f,NV_VTELA_W,300.0f},0,1.0f,1.0f,0.60f*entrada*(1.0f-anim));
     if(sel) plrui_pilula_foco(p,entrada);
     else plrui_disco_osd(p,entrada);
-    gfx_icone((GfxRect){p.x+22.0f,p.y+(h-26.0f)*0.5f,26.0f,26.0f},"pl_skip-forward",kt,kt,kt,entrada);
-    t=txt_linha(TXT_G21B,rot,tinta,tinta,tinta,255);
-    txt_desenhar_alpha(t,p.x+22.0f+26.0f+12.0f,p.y+(h-(float)t.h)*0.5f,entrada);
+    gfx_icone((GfxRect){p.x+28.0f,p.y+(h-30.0f)*0.5f,30.0f,30.0f},"pl_skip-forward",kt,kt,kt,entrada);
+    t=txt_linha(TXT_G26B,rot,tinta,tinta,tinta,255);
+    txt_desenhar_alpha(t,p.x+28.0f+30.0f+14.0f,p.y+(h-(float)t.h)*0.5f,entrada);
   }
 }
 
