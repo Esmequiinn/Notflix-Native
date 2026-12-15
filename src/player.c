@@ -1314,6 +1314,7 @@ static char   toastTexto[320];
 static char   toastIcone[32];
 static int    toastCor;
 static int    avisouAudio;
+static int    avisouPosCreditos;
 static char   dirPrefs[512];
 static int    prefsLidas;
 
@@ -1969,7 +1970,7 @@ void player_abrir(int indiceCatalogo, const char *url) {
   // #202: Proporcao padrao (Ajustes > Reproducao). So em memoria: o arquivo
   // guarda o ultimo modo escolhido na mao, que continua valendo para "Ultimo usado".
   { int pad = ajustes_proporcao_padrao(); if (pad >= 0 && pad < PLR_ASP_N) aspecto = pad; }
-  toastAte = 0; toastTexto[0] = 0; avisouAudio = 0;
+  toastAte = 0; toastTexto[0] = 0; avisouAudio = 0; avisouPosCreditos = 0;
   // Reconexao so no filme/episodio: canal ao vivo tem o watchdog de app.c.
   video_definir_reconexao(!ehCanal());
   video_definir_modo_live(ehCanal() ? guia_modo_do_canal(player_id_canal(), ajustes_livetv_modo()) : 0);
@@ -3315,7 +3316,7 @@ void player_mini_desenhar(Uint32 agora) {
 // que tenha o que mostrar. Num filme sem relacionado nenhum ele some, em vez de
 // ficar la sem fazer nada.
 static int temUltimoBotao(void) {
-  return epE > 0 || extras_n_relacionados() > 0;
+  return epE > 0 || ehCanal();
 }
 
 // Sources captures this token, never a mutable catalogue/list index.
@@ -3369,7 +3370,6 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_ASPECTO, 1};
   a[n++] = (PlrAcao){PLR_FONTES, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
-  if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
   if (nfPl()) a[n++] = (PlrAcao){PLR_INFO, 1};
   return n;
 }
@@ -4491,9 +4491,10 @@ void player_evento(const SDL_Event *e) {
       pularTrecho(puloDestino(fim)); if (comVideo) buscarUsuario(posSeg);
       skipFoco = 0; acordar(); return;
     } else if (k == SDLK_DOWN) { skipFoco = 0; acordar(); return; }
-    else if (k == SDLK_UP) { skipFoco = 0; esconderControles(); return; }   // #305
-    // CIMA nao abre mais a folha de Audio daqui (pedido do dono, 03/10): acima
-    // do botao de pular nao ha nada. Esquerda/direita: nada ao lado.
+    else if (k == SDLK_UP) {
+      if (nfPl()) { skipFoco = 0; barraFoco = 0; nfTop = 0; acordar(); return; }
+      skipFoco = 0; esconderControles(); return;   // #305
+    }
     else { acordar(); return; }
   }
   if (nfPl() && nfTecla(k, e->key.repeat)) return;
@@ -4598,6 +4599,17 @@ void player_atualizar(float dt, Uint32 agora) {
              i18n("Esta TV não toca o áudio desta fonte. Troque a fonte ou o áudio."));
     snprintf(toastIcone, sizeof toastIcone, "aj_triangle-alert"); toastCor = 1;
     toastAte = agora + 6000;
+  }
+  // CENA POS-CREDITOS (TMDB): quando os creditos comecam e ha uma cena marcada
+  // depois deles, um aviso por sessao convida a seguir vendo. O botao de pular
+  // ja leva direto a cena (o fim dos creditos foi cortado nela).
+  if (comVideo && !avisouPosCreditos && !ehCanal() && skipDisponivel()) {
+    double f; int tp;
+    if (intro_ativo(posSeg, &f, &tp) && tp == INTRO_CREDITOS &&
+        intro_cena_poscreditos(posSeg) >= 0.0) {
+      avisouPosCreditos = 1;
+      player_toast_ex(i18n("Cena pós-créditos — continuar assistindo"), 6000, "aj_sparkles", 0);
+    }
   }
   // SEEK RECUSADO 3x pelo pipeline (webOS "seek Failure"): a fonte segue de
   // onde esta; um aviso por sessao em vez de pular o link.
@@ -5826,24 +5838,20 @@ static void desenharAcoesEpisodioCorpo(void){
     // da ilha, na margem de 96 (era 64). Com o OSD escondido ela fica sozinha
     // embaixo a esquerda, ja cheia no acento — OK pula direto; com o OSD de pe
     // sobe para a direita, acima da barra, e so e cheia com o foco nela.
-    const char *rot=tipo==INTRO_RESUMO?"Pular resumo":
+    int cena=tipo==INTRO_CREDITOS&&intro_cena_poscreditos(posSeg)>=0.0;
+    const char *rot=cena?"Cena p\xc3\xb3s-cr\xc3\xa9" "ditos":
+                    tipo==INTRO_RESUMO?"Pular resumo":
                     tipo==INTRO_CREDITOS?"Pular cr\xc3\xa9" "ditos":"Pular abertura";
+    const char *ico=cena?"pl_clapperboard":"pl_skip-forward";
     int sel=(skipFoco&&visivel)||!visivel;
-    TxtLinha t=txt_linha(TXT_G26B,rot,255,255,255,255);
-    const float h=80.0f;
-    float w=28.0f+30.0f+14.0f+(float)t.w+34.0f;
-    float k=anim, xa=posplay_visivel() ? NV_VTELA_W-PLR_MARGEM-w : PLR_MARGEM, ya=NV_VTELA_H-128.0f;
-    float xb=NV_VTELA_W-PLR_MARGEM-w, yb=transporteBarraY()-64.0f-h;
-    GfxRect p={xa+(xb-xa)*k,ya+(yb-ya)*k,w,h};
-    int tinta=sel?plrui_tinta():243;
-    float kt=tinta/255.0f;
+    float w=plrui_botao_nf_largura(rot,ico);
+    const float h=64.0f;
+    float k=anim, x=PLR_MARGEM+24.0f;
+    float ya=NV_VTELA_H-40.0f-h, yb=transporteBarraY()-40.0f-h;
+    GfxRect p={x,ya+(yb-ya)*k,w,h};
     if (ponteiroNoPlayer()) ponteiro_alvo(p.x, p.y, p.w, p.h, ponteiroSkip, NULL, 0, 0);
     if(!visivel) gfx_veu_css((GfxRect){0,NV_VTELA_H-300.0f,NV_VTELA_W,300.0f},0,1.0f,1.0f,0.60f*entrada*(1.0f-anim));
-    if(sel) plrui_pilula_foco(p,entrada);
-    else plrui_disco_osd(p,entrada);
-    gfx_icone((GfxRect){p.x+28.0f,p.y+(h-30.0f)*0.5f,30.0f,30.0f},"pl_skip-forward",kt,kt,kt,entrada);
-    t=txt_linha(TXT_G26B,rot,tinta,tinta,tinta,255);
-    txt_desenhar_alpha(t,p.x+28.0f+30.0f+14.0f,p.y+(h-(float)t.h)*0.5f,entrada);
+    plrui_botao_nf(p,rot,ico,sel?1.0f:0.0f,entrada);
   }
 }
 

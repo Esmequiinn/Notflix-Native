@@ -564,11 +564,8 @@ int posplay_evento(const SDL_Event *e) {
   // de titulo. O cartao inteiro volta no fim real do arquivo.
   // Serie com proximo: um segundo botao leva ao proximo episodio na mao.
   if (aguardaCena) {
-    int temProx = temProximo();
-    if (temProx && k == SDLK_RIGHT && foco == 0) { foco = 1; return 1; }
-    if (temProx && k == SDLK_LEFT && foco == 1)  { foco = 0; return 1; }
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
-      if (temProx && foco == 1) { player_aprender_creditos(); pedT = proxT; pedE = proxE; }
+      if (serie && temProximo()) { player_aprender_creditos(); pedT = proxT; pedE = proxE; }
       else cenaPendente = 1;
       esconder(); return 1;
     }
@@ -615,20 +612,6 @@ int posplay_desfocar_thumb(int idxCatalogo, int temporada, int episodio) {
   return !(ci && vistoep_estado(ci->imdb, temporada, episodio) == 1);
 }
 
-// O ANEL DA CONTAGEM (26, traco 3): o trilho a 16% e o que resta no acento,
-// em pontos ao longo do circulo (nao ha arco no gfx).
-static void anelContagem(float cx, float cy, float frac, float a) {
-  float ar, ag, ab;
-  int k, n = 36;
-  ajustes_acento(&ar, &ag, &ab);
-  gfx_anel((GfxRect){ cx - 12.0f, cy - 12.0f, 24.0f, 24.0f }, 0.5f, 3.0f, 1, 1, 1, 0.16f * a);
-  for (k = 0; k < n; k++) {
-    float t = (float)k / (float)n, ang = t * 6.2831853f;
-    if (t > frac) break;
-    gfx_cor((GfxRect){ cx + sinf(ang) * 10.5f - 1.5f, cy - cosf(ang) * 10.5f - 1.5f, 3.0f, 3.0f }, 0.5f, ar, ag, ab, a);
-  }
-}
-
 // GLASS UI (mockup de 03/10, "proximo" e "mais-como-este"): UMA ILHA. No filme
 // o video recua para o topo (player.c) e a ilha fica embaixo dele; na serie o
 // video segue em tela cheia e a ilha vai por cima (posplay_sobre_video, #249). Na serie, o
@@ -647,7 +630,6 @@ static void anelContagem(float cx, float cy, float frac, float a) {
 // contagem automatica nao e tocada. No filme o foco segue a variavel das
 // setas (o cartaz); o OK abre o titulo, nao toca nada.
 static void ponteiroComecar(int a, int b) { (void)a; (void)b; }
-static void ponteiroCena(int i, int b) { (void)b; if (visivel && aguardaCena && temProximo()) foco = i; }
 static void ponteiroCartaz(int i, int b) {
   int n = extras_n_relacionados();
   (void)b;
@@ -710,82 +692,17 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
   }
 
   if (serie) {
-    const CatItem *ci = cat_item(idx);
-    const CatEp *px = NULL;
-    int i, n = cat_n_episodios(idx);
-    float sobe = (1.0f - a) * 20.0f;
-    // Ancorada na base da tela virtual (escala.h): 660 em 1080.
-    GfxRect ilha = { x, NV_TELA_H - 420.0f + sobe, 1180.0f, 308.0f }, tr;
     int resta = fecharEm > agora ? (int)((fecharEm - agora + 999) / 1000) : 0;
-    char cab[64], num[64], dur[32];
-    int wrap = 0;
-    if (!aguardaCena || !temProximo())
-      wrap = ilhaDicas(&ilha, 28 + 448 + 30,
-                      aguardaCena ? "Cena pós-créditos — continuar assistindo" : "Começar agora");
-    if (ilha.x + ilha.w > NV_TELA_W - 40.0f) ilha.x = (NV_TELA_W - ilha.w) * 0.5f;
-    for (i = 0; i < n; i++) {
-      const CatEp *e = cat_episodio(idx, i);
-      if (e && e->temporada == proxT && e->episodio == proxE) { px = e; break; }
-    }
-    // O VIDEO SEGUE EM TELA CHEIA atras do cartao (R8): um veu suave na base
-    // garante a leitura sobre qualquer cena, sem escurecer o video todo.
-    gfx_rect((GfxRect){ 0.0f, NV_TELA_H - 560.0f, NV_TELA_W, 560.0f }, 0, GFX_VEU_BAIXO,
-             0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.62f * a);
-    plrui_material_video(ilha, 36.0f, a);
-    tr = (GfxRect){ ilha.x + 28.0f, ilha.y + 28.0f, 448.0f, 252.0f };
-    { const char *arte = (px && px->thumb[0]) ? px->thumb : (ci ? ci->backdrop : "");
-      GLuint t = arte[0] ? tex_obter_larg(arte, tr.w) : 0;
-      gfx_cor(tr, 22.0f / tr.h, 0.102f, 0.106f, 0.125f, a);
-      // DESFOCAR NAO ASSISTIDOS (#177): o proximo e o que a pessoa nao viu.
-      if (t && posplay_desfocar_thumb(idx, proxT, proxE))
-        t = gfx_desfocado(t, arte);
-      // Sem copia desfocada pronta, gfx_desfocado devolve 0 e fica o fundo.
-      // A textura retornada ja esta desfocada: nunca a envie de novo ao cache.
-      if (t) {
-        gfx_tex_aspect_atual = tex_aspecto(arte);
-        gfx_rect(tr, t, GFX_CARD, 0, 0, 0, 22.0f / tr.h, 0, 0, 0, a);
-        gfx_tex_aspect_atual = 0.0f;
-      } }
-    dur[0] = 0;
-    if (px) desc_duracao_txt(px->duracao, dur, sizeof dur);
-    snprintf(num, sizeof num, i18n("T%dE%d"), proxT, proxE);
-    if (dur[0]) { size_t k = strlen(num); snprintf(num + k, sizeof num - k, " \xc2\xb7 %s", dur); }
-    { TxtLinha l = txt_linha(TXT_MINI, num, 243, 242, 239, 255);
-      GfxRect chip = { tr.x + 14.0f, tr.y + tr.h - 14.0f - 32.0f, (float)l.w + 24.0f, 32.0f };
-      if (ajustes_vidro()) gfx_vidro_chip(chip, 0.5f, 0.80f, a);
-      else gfx_cor(chip, 0.5f, 0.082f, 0.086f, 0.102f, a);
-      txt_desenhar_alpha(l, chip.x + 12.0f, chip.y + (32.0f - (float)l.h) * 0.5f, a); }
-    { float tx = tr.x + tr.w + 30.0f, tw = ilha.x + ilha.w - 28.0f - tx, ty = ilha.y + 28.0f;
-      if (aguardaCena) snprintf(cab, sizeof cab, "%s", i18n("Cena pós-créditos"));
-      else if (resta > 0) snprintf(cab, sizeof cab, i18n("A seguir em %d s"), resta);
-      else snprintf(cab, sizeof cab, "%s", i18n("A seguir"));
-      anelContagem(tx + 13.0f, ty + 13.0f, resta > 0 ? (float)resta / (float)ajustes_proximo_contagem() : 1.0f, a);
-      plrui_kicker(cab, tx + 26.0f + 12.0f, ty + 4.0f, 243, 242, 239, a * 0.62f);
-      ty += 26.0f + 12.0f;
-      { TxtLinha t = txt_linha_corta(TXT_ILHA_TITULO, (px && px->nome[0]) ? px->nome : num, 243, 242, 239, 255, tw);
-        txt_desenhar_alpha(t, tx, ty, a); ty += (float)t.h + 6.0f; }
-      if (px && (px->data[0] || dur[0])) {
-        char est[96];
-        snprintf(est, sizeof est, "%s%s%s", px->data, px->data[0] && dur[0] ? " \xc2\xb7 " : "", dur);
-        { TxtLinha l = txt_linha_corta(TXT_ILHA_SUB, est, 243, 242, 239, 140, tw);
-          txt_desenhar_alpha(l, tx, ty, a); ty += (float)l.h + 10.0f; } }
-      if (px && px->sinopse[0])
-        sinopse_bloco_corta(TXT_ILHA_SUB, px->sinopse, 243, 242, 239, tx, ty, tw, 28.5f, a * 0.68f, 2);
-      { float by = ilha.y + ilha.h - 28.0f - 60.0f - (wrap ? 52 : 0);
-        if (aguardaCena && temProximo()) {   // continuar | proximo episodio, foco no OK
-          float b0 = plrui_botao_video(tx, by, "Continuar assistindo", "pl_play-f", foco == 0 ? 1.0f : 0.0f, a);
-          float b1 = plrui_botao_video(tx + b0 + 16.0f, by, "Próximo episódio", NULL, foco == 1 ? 1.0f : 0.0f, a);
-          if (visivel && a > 0.99f && a < 1.01f) {
-            ponteiro_alvo(tx, by, b0, 60.0f, ponteiroCena, NULL, 0, 0);
-            ponteiro_alvo(tx + b0 + 16.0f, by, b1, 60.0f, ponteiroCena, NULL, 1, 0);
-          }
-          return;
-        }
-        float bw = plrui_botao_video(tx, by, aguardaCena ? "Cena pós-créditos — continuar assistindo" : "Começar agora", "pl_play-f", 1.0f, a);
-        if (visivel && a > 0.99f && a < 1.01f)   // so assentado (sem a subida)
-          ponteiro_alvo(tx, by, bw, 60.0f, ponteiroComecar, NULL, 0, 0);
-        plrui_dicas_video(dicasTeclas, dicasRotulos, 2,
-                          wrap ? ilha.x + 28 : tx + bw + 22, by + (wrap ? 82 : 30), 0, a); } }
+    float sobe = (1.0f - a) * 20.0f;
+    float frac = resta > 0 ? anim_clamp(1.0f - (float)resta / (float)ajustes_proximo_contagem(), 0.0f, 1.0f) : 0.0f;
+    float w = plrui_botao_nf_largura("Próximo episódio", "pl_play-f");
+    const float h = 64.0f;
+    GfxRect p = { NV_TELA_W - x - 24.0f - w, NV_TELA_H - 40.0f - h + sobe, w, h };
+    gfx_rect((GfxRect){ 0.0f, NV_TELA_H - 320.0f, NV_TELA_W, 320.0f }, 0, GFX_VEU_BAIXO,
+             0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.55f * a);
+    if (visivel && a > 0.99f && a < 1.01f)
+      ponteiro_alvo(p.x, p.y, p.w, p.h, ponteiroComecar, NULL, 0, 0);
+    plrui_botao_nf(p, "Próximo episódio", "pl_play-f", frac, a);
     return;
   }
 

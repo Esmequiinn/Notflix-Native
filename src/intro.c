@@ -872,6 +872,19 @@ void intro_botao_esconder(double agora){
   pthread_mutex_unlock(&trava);
 }
 
+// A CENA POS-CREDITOS (INTRO_PREVIA) a frente de `pos`, se houver: o inicio
+// dela em segundos, ou -1. A notificacao dos creditos usa isto para saber que
+// ha cena e para onde o botao leva (o fim dos creditos ja foi cortado nela).
+double intro_cena_poscreditos(double pos){
+  double ini=-1.0;
+  pthread_mutex_lock(&trava);
+  for(int i=0;i<nTrechos;i++)
+    if(trechos[i].tipo==INTRO_PREVIA&&valido(i)&&trechos[i].inicio>pos-1.0&&
+       (ini<0.0||trechos[i].inicio<ini))ini=trechos[i].inicio;
+  pthread_mutex_unlock(&trava);
+  return ini;
+}
+
 // O trecho de creditos que comeca POR ULTIMO, e nao o primeiro da lista
 // (#115): a API devolve uma lista por tipo, e um filme com creditos de abertura
 // e finais marcados punha o painel de relacionados no comeco.

@@ -156,6 +156,38 @@ float plrui_botao_video(float x, float y, const char *rotulo, const char *icone,
   return botao(x, y, rotulo, icone, foco, a, 1);
 }
 
+#define NFB_ICONE 30.0f
+#define NFB_VAO   16.0f
+#define NFB_PAD   34.0f
+#define NFB_MIN   300.0f
+float plrui_botao_nf_largura(const char *rotulo, const char *icone) {
+  float w = (float)txt_largura(TXT_G26B, i18n(rotulo)) + NFB_PAD * 2.0f + (icone ? NFB_ICONE + NFB_VAO : 0.0f);
+  return w < NFB_MIN ? NFB_MIN : w;
+}
+static void nfConteudo(GfxRect r, const char *rotulo, const char *icone, float cx, int c, float a) {
+  float k = c / 255.0f, tx = cx;
+  if (icone) { gfx_icone((GfxRect){ tx, r.y + (r.h - NFB_ICONE) * 0.5f, NFB_ICONE, NFB_ICONE }, icone, k, k, k, a); tx += NFB_ICONE + NFB_VAO; }
+  { TxtLinha l = txt_linha(TXT_G26B, rotulo, c, c, c, 255);
+    txt_desenhar_alpha(l, tx, r.y + (r.h - (float)l.h) * 0.5f, a); }
+}
+void plrui_botao_nf(GfxRect r, const char *rotulo, const char *icone, float preench, float a) {
+  float raio = 9.0f / r.h;
+  float fill = anim_clamp(preench, 0.0f, 1.0f) * r.w;
+  float cw = (float)txt_largura(TXT_G26B, i18n(rotulo)) + (icone ? NFB_ICONE + NFB_VAO : 0.0f);
+  float cx = r.x + (r.w - cw) * 0.5f;
+  gfx_cor(r, raio, 42.0f / 255.0f, 42.0f / 255.0f, 42.0f / 255.0f, 0.80f * a);
+  if (fill > 0.5f) { gfx_recorte(r.x, r.y, fill, r.h); gfx_cor(r, raio, 1.0f, 1.0f, 1.0f, a); gfx_sem_recorte(); }
+  gfx_anel(r, raio, 2.0f, 1.0f, 1.0f, 1.0f, 0.92f * a);
+  gfx_recorte(r.x + fill, r.y, r.w - fill + 2.0f, r.h);
+  nfConteudo(r, rotulo, icone, cx, 255, a);
+  gfx_sem_recorte();
+  if (fill > 0.5f) {
+    gfx_recorte(r.x, r.y, fill, r.h);
+    nfConteudo(r, rotulo, icone, cx, 18, a);
+    gfx_sem_recorte();
+  }
+}
+
 float plrui_kicker(const char *s, float x, float y, int r, int g, int b, float a) {
   char up[200];
   idioma_maiusc(up, sizeof up, i18n(s));

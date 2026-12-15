@@ -45,6 +45,8 @@ void plrui_disco_osd(GfxRect r, float a);
 float plrui_botao_largura(const char *rotulo, const char *icone);
 float plrui_botao(float x, float y, const char *rotulo, const char *icone, float foco, float a);
 float plrui_botao_video(float x, float y, const char *rotulo, const char *icone, float foco, float a);
+float plrui_botao_nf_largura(const char *rotulo, const char *icone);
+void  plrui_botao_nf(GfxRect r, const char *rotulo, const char *icone, float preench, float a);
 
 // Kicker: 15/700 em caixa alta espacada, `cinza` 0..255 (115 = .45, 158 = .62).
 // Devolve a largura. x < 0 so mede.

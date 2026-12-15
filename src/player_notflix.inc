@@ -89,8 +89,8 @@ static int nfTecla(SDL_Keycode k, int rep) {
   }
   if (barraFoco) {
     if (k == SDLK_UP) {
-      if (trechoPulavel(NULL)) skipFoco = 1;
-      else { barraFoco = 0; nfTop = 0; }
+      if (!skipFoco && trechoPulavel(NULL)) skipFoco = 1;
+      else { barraFoco = 0; skipFoco = 0; nfTop = 0; }
       acordar();
       return 1;
     }
