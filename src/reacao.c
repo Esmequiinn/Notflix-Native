@@ -507,6 +507,7 @@ void reacao_player_atualizar(float dt, Uint32 agora, const CatItem *ci, int ehSe
   if (!reacao_regra_perguntar(ehSerie, temProximo, proxOutraTemporada, pos, dur, cred)) return;
   snprintf(oferecido, sizeof oferecido, "%s", id);
   abrir(id, ehSerie ? "series" : "movie", ci->titulo, ci->poster, 0, agora);
+  c.estrelas = 1;
   if (ehSerie && playerE > 0) {
     snprintf(c.alvo, sizeof c.alvo, "%s:%d:%d", id, playerT, playerE);
     Nota *n = achaNota(c.alvo); c.tags = n ? n->tags : 0;
@@ -609,26 +610,19 @@ int reacao_evento(const SDL_Event *e, int controlesVisiveis) {
     }
     return 1;
   }
-  // A FILEIRA DE ESTRELAS (so no passo 1 da pergunta): CIMA entra, BAIXO volta.
-  if (c.passo == 0 && (k == SDLK_UP || (k == SDLK_DOWN && c.modoDetalhe)) && !c.estrelas) {
-    c.estrelas = 1; c.desde = ultimoAgora;
-    if (!c.nota) {
-      c.notaA = 0; c.varredura = ultimoAgora;
-      c.nota = reacao_nota(c.alvo) ? reacao_nota(c.alvo) : reacao_nota_trakt(VALOR[c.foco]);
-    }
-    return 1;
-  }
+  // A FILEIRA DE ESTRELAS e o cartao inteiro ao avaliar: ← → escolhem de uma
+  // em uma estrela, OK salva (minimo uma). O painel de amigo mantem as pilulas.
   if (c.estrelas) {
     c.desde = ultimoAgora;
-    if (k == SDLK_DOWN) { c.estrelas = 0; return 1; }
     if (k == SDLK_LEFT || k == SDLK_RIGHT) {
       c.notaA = notaVisivel();
-      if (k == SDLK_LEFT && c.nota > 1) c.nota--;
-      if (k == SDLK_RIGHT && c.nota < 10) c.nota++;
+      if (k == SDLK_LEFT && c.nota > 2) c.nota -= 2;
+      if (k == SDLK_RIGHT && c.nota < 10) c.nota += 2;
       c.varredura = ultimoAgora;
       return 1;
     }
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
+      if (!c.nota) return 1;
       confirmarNota(c.nota);
       if (respondeAmigo() && c.nome[0]) { c.passo = 1; c.foco = 0; c.estrelas = 0; return 1; }
       c.passo = 2; c.estrelas = 0; c.tagFoco = TAG_N; c.desfazerFoco = 1;
@@ -804,7 +798,7 @@ static void estrelasDesenhar(float x, float y, float a) {
   }
   if (v) {
     int shown = (int)floorf(v + .001f);
-    snprintf(dica, sizeof dica, "%d.%d", shown / 2, shown % 2 ? 5 : 0); plrui_decimal(dica);
+    snprintf(dica, sizeof dica, "%d", shown / 2);
     l = txt_linha(TXT_LOG_N44, dica, 243, 242, 239, 255);
     txt_desenhar_alpha(l, saved ? x + 287 : x + 575 - l.w, y + (t - l.h) * .5f, a);
     l = txt_linha(TXT_ILHA_SUB, "/ 5", 160, 157, 153, 255);
@@ -835,9 +829,9 @@ static float notaBotao(float x, float y, const char *rotulo, const char *icone, 
 static void painelNota(GfxRect r, float a) {
   float ar, ag, ab;
   corNota(&ar, &ag, &ab);
-  plrui_material(r, 32, 0, a);
-  gfx_cor(r, 32 / r.h, .055f, .059f, .071f, (ajustes_vidro() ? .78f : .98f) * a);
-  gfx_luz_canto(r, 32 / r.h, 48, -80, r.w * 1.1f, ar, ag, ab, .16f * a);
+  plrui_material(r, 14, 0, a);
+  gfx_cor(r, 14 / r.h, .055f, .059f, .071f, (ajustes_vidro() ? .78f : .98f) * a);
+  gfx_luz_canto(r, 14 / r.h, 48, -80, r.w * 1.1f, ar, ag, ab, .16f * a);
 }
 
 // Approved 01 Ilha geometry, shared by detail and episode rating.
@@ -848,7 +842,7 @@ static void textoNota(TxtEstilo estilo, const char *s, float x, float y, float a
 
 static void ilhaNotaDesenhar(float baseY, float a) {
   const int ep = strchr(c.alvo, ':') != NULL, salvo = c.passo == 2;
-  float w = 710, h = ep ? 550 : salvo ? 474 : c.estrelas ? 545 : 509;
+  float w = 710, h = ep ? 550 : salvo ? 474 : c.estrelas ? 400 : 509;
   float x = NV_TELA_W - 48 - w, y = baseY - h + (1 - a) * 24;
   float tx = x + 34, ty = y + 30, ar, ag, ab;
   static const char *const icons[] = {"pl_thumbs-up", "pl_meh", "pl_thumbs-down"};
@@ -882,7 +876,7 @@ static void ilhaNotaDesenhar(float baseY, float a) {
     textoNota(TXT_ILHA_PERGUNTA, "Avaliação salva", tx + 82, ty, a, 243);
     textoNota(TXT_ILHA_SUB, "Sua opinião agora faz parte do título.", tx + 82, ty + 46, a, 185);
     ty += 100;
-  } else if (!ep) {
+  } else if (!ep && !c.estrelas) {
     for (int i = 0; i < 3; i++) {
       float cx = tx + 99 + i * 222;
       float f = c.estrelas || (c.modoDetalhe && !c.interagiu) ? 0 : anim_clamp(c.focoA[i], 0, 1);
@@ -926,7 +920,7 @@ static void ilhaNotaDesenhar(float baseY, float a) {
   } else if (c.estrelas) {
     gfx_icone((GfxRect){tx, ty + 12, 16, 16}, "pl_chevron-left", ar, ag, ab, a);
     gfx_icone((GfxRect){tx + 23, ty + 12, 16, 16}, "pl_chevron-right", ar, ag, ab, a);
-    textoNota(TXT_ILHA_NUM, "Ajuste de meia em meia estrela", tx + 46, ty + 10, a, 212);
+    textoNota(TXT_ILHA_NUM, "Estrelas", tx + 46, ty + 10, a, 212);
     ty += 41;
   }
   if (!salvo || ep) textoNota(TXT_ILHA_NUM, "Sua opinião ajuda a escolher a próxima sessão.", tx, ty + 20, a, 178);
@@ -951,20 +945,12 @@ static void ilhaNotaDesenhar(float baseY, float a) {
   } else {
     textoNota(TXT_ILHA_SUB, "Agora não", tx, fy + 24, a, 185);
     const char *keys[] = {"OK"}, *labels[] = {c.estrelas ? "Salvar" : "Avaliar"};
-    float kw = plrui_dicas(keys, labels, 1, -1, 0, 0, 0);
-    float hx = tx + 642 - kw;
     if (c.estrelas) {
       plrui_dicas(keys, labels, 1, tx + 642, fy + 35, 1, a);
-      TxtLinha step = txt_linha(TXT_ILHA_NUM, "0,5", 185, 180, 174, 255);
-      hx -= step.w + 17 + 46 + 7;
-      gfx_cor((GfxRect){hx, fy + 22, 46, 26}, 6.f / 26, 1, 1, 1, .10f * a);
-      gfx_icone((GfxRect){hx + 5, fy + 26, 17, 17}, "pl_chevron-left", .91f, .90f, .87f, a);
-      gfx_icone((GfxRect){hx + 24, fy + 26, 17, 17}, "pl_chevron-right", .91f, .90f, .87f, a);
-      txt_desenhar_alpha(step, hx + 53, fy + 25, a);
     } else {
       float ew = txt_largura(TXT_ILHA_NUM, i18n("Estrelas"));
       plrui_dicas(keys, labels, 1, tx + 642 - ew - 52, fy + 35, 1, a);
-      hx = tx + 642 - ew - 35;
+      float hx = tx + 642 - ew - 35;
       gfx_cor((GfxRect){hx, fy + 22, 28, 26}, 6.f / 26, 1, 1, 1, .10f * a);
       gfx_icone((GfxRect){hx + 5, fy + 26, 18, 18}, "aj_arrow-up", .91f, .90f, .87f, a);
       textoNota(TXT_ILHA_NUM, "Estrelas", hx + 35, fy + 25, a, 185);
@@ -1071,7 +1057,7 @@ int reacao_detalhe_abrir(const CatItem *ci) {
     // recomendacao pode ter saido da lista do servidor depois da pergunta.
     if (r && r->rec && !c.rec) { c.rec = r->rec; snprintf(c.nome, sizeof c.nome, "%s", r->nome); } }
   c.nota = reacao_nota(ci->imdb);
-  c.estrelas = c.nota > 0;
+  c.estrelas = 1;
   c.anim = 0.0f; ultimoAgora = SDL_GetTicks();
   return 1;
 }
@@ -1147,6 +1133,7 @@ void reacao_teste_abrir(const char *imdb, const char *titulo, const char *midia,
 
 // O cartao esta (ou ainda esta saindo) na tela do player.
 int reacao_visivel(void) { return c.anim > 0.01f && c.imdb[0] && !c.modoDetalhe; }
+int reacao_engajada(void) { return c.aberto && c.interagiu && !c.modoDetalhe; }
 
 // --- aba Amigos ("Ja assisti") ------------------------------------------------------
 

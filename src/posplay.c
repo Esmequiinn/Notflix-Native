@@ -21,6 +21,7 @@
 #include "video.h"
 #include "vistoep.h"
 #include "player.h"
+#include "reacao.h"
 #include "plrui.h"
 #include "plrilha.h"
 #include "velocidade.h"
@@ -525,7 +526,10 @@ void posplay_atualizar(float dt, Uint32 agora, double posSeg, double durSeg,
     // #202: a 1,5x os segundos do arquivo passam mais depressa que os do relogio.
     double resta = vel_tempo_real(durSeg - posSeg, player_velocidade_efetiva());
     if (aguardaCena) fecharEm = 0;
-    else fecharEm = posplay_contagem(agora, fecharEm, resta, ajustes_proximo_auto(), ajustes_proximo_contagem());
+    else {
+      fecharEm = posplay_contagem(agora, fecharEm, resta, ajustes_proximo_auto(), ajustes_proximo_contagem());
+      if (fecharEm && reacao_engajada()) fecharEm += (Uint32)(dt * 1000.0f + 0.5f);
+    }
   }
 
   // A contagem so vale para o proximo episodio.
@@ -697,7 +701,7 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
     float frac = resta > 0 ? anim_clamp(1.0f - (float)resta / (float)ajustes_proximo_contagem(), 0.0f, 1.0f) : 0.0f;
     float w = plrui_botao_nf_largura("Próximo episódio", "pl_play-f");
     const float h = 64.0f;
-    GfxRect p = { NV_TELA_W - x - 24.0f - w, NV_TELA_H - 40.0f - h + sobe, w, h };
+    GfxRect p = { NV_TELA_W - x - 24.0f - w, NV_TELA_H - 96.0f - h + sobe, w, h };
     gfx_rect((GfxRect){ 0.0f, NV_TELA_H - 320.0f, NV_TELA_W, 320.0f }, 0, GFX_VEU_BAIXO,
              0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.55f * a);
     if (visivel && a > 0.99f && a < 1.01f)

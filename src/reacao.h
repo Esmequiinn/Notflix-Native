@@ -54,6 +54,9 @@ int reacao_regra_perguntar(int ehSerie, int temProximo, int proxOutraTemporada,
 int reacao_nota_trakt(int reacao);
 // 1 com o cartao no ar no player (para o player escurecer o video embaixo).
 int reacao_visivel(void);
+// 1 quando a pessoa ja mexeu no cartao de nota no player: o posplay congela a
+// contagem do proximo enquanto ela avalia, e volta de onde parou ao fechar.
+int reacao_engajada(void);
 
 // --- estado local ---------------------------------------------------------------
 // REACAO_GOSTEI/MAIS_MENOS/NAO, REACAO_PENDENTE ou REACAO_NENHUMA.
