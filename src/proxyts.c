@@ -932,7 +932,11 @@ static void pxServirProg(PxConexao *c, const char *cabs, long long start, long l
   snprintf(alvo, sizeof alvo, "%s", progSessao == c->sessao && progFinal[0] ? progFinal : c->fonte);
   pthread_mutex_unlock(&trava);
   { const char *q = strpbrk(alvo, "?#"); size_t fim = q ? (size_t)(q - alvo) : strlen(alvo);
-    if ((fim >= 5 && !strncasecmp(alvo + fim - 5, ".m3u8", 5)) || strstr(mime, "mpegurl")) {
+    // HLS e DASH nao sao fluxo progressivo: o proxy devolve a fonte ao backend,
+    // que os toca direto, em vez de tentar servi-los e ser recusado.
+    if ((fim >= 5 && !strncasecmp(alvo + fim - 5, ".m3u8", 5)) ||
+        (fim >= 4 && !strncasecmp(alvo + fim - 4, ".mpd", 4)) ||
+        strstr(mime, "mpegurl") || strstr(mime, "dash")) {
       char red[NV_MEDIA_URL_MAX + 96];
       snprintf(red, sizeof red, "HTTP/1.1 302 Found\r\nLocation: %s\r\nConnection: close\r\n\r\n", alvo);
       pxEnviar(c->s, red, strlen(red));
