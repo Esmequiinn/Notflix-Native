@@ -836,9 +836,9 @@ int intro_auto_ativo(double pos,double*fim,int*tipo){
   int ok;pthread_mutex_lock(&trava);ok=ativoInterno(pos,fim,tipo,1);pthread_mutex_unlock(&trava);return ok;
 }
 
-// O BOTAO DE PULAR, com tempo: aparece sozinho UMA vez por trecho, some em
-// 10 s se nao estiver focado, e so volta enquanto os controles (osd) estao de
-// pe dentro da janela. Chamado a cada quadro; `agora` em segundos monotonicos.
+// O BOTAO DE PULAR fica na tela durante todo o trecho (abertura/resumo/
+// creditos), como no Netflix, com ou sem os controles. Chamado a cada quadro;
+// `agora` em segundos monotonicos.
 int intro_botao(double pos,double agora,int osd,int focado,double*fim,int*tipo){
   int i,idx=-1,vis=0;
   pthread_mutex_lock(&trava);
@@ -850,8 +850,8 @@ int intro_botao(double pos,double agora,int osd,int focado,double*fim,int*tipo){
   if(idx<0){botaoIdx=-1;botaoVis=0;pthread_mutex_unlock(&trava);return 0;}
   if(idx!=botaoIdx){botaoIdx=idx;botaoDesde=agora;}
   if(!mostrado[idx]){mostrado[idx]=1;botaoDesde=agora;}
-  if(focado)botaoDesde=agora;                 // nao some debaixo do foco
-  vis=(agora-botaoDesde<INTRO_BOTAO_SEG)||osd;
+  if(focado)botaoDesde=agora;
+  (void)osd;vis=1;
   botaoVis=vis;botaoFim=fimEmendado(idx);botaoTipo=trechos[idx].tipo;
   if(vis){if(fim)*fim=botaoFim;if(tipo)*tipo=botaoTipo;}
   pthread_mutex_unlock(&trava);return vis;

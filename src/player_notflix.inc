@@ -14,6 +14,10 @@ static int nfPilulaMem;
 static float nfPausa;
 static Uint32 nfPausaDesde, nfCarDesde, nfQuadro;
 
+// O y do botao de pular com o OSD Notflix de pe: acima do play (NFP_BARRA_Y),
+// sem tocar nos controles. Com o OSD escondido ele fica embaixo (ver ya).
+static float nfSkipBtnY(float h) { return NFP_BARRA_Y - NFP_PLAY_D * 0.5f - 28.0f - h; }
+
 static int nfPl(void) {
   return ajustes_home_layout() == HOME_LAYOUT_NOTFLIX && !ehCanal();
 }

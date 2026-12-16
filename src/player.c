@@ -5813,6 +5813,7 @@ static int skipDisponivel(void) {
 static void ponteiroSkip(int a, int b) { (void)a; (void)b; if (!skipDisponivel()) return; skipFoco = 1; barraFoco = 1; acordar(); }
 
 static void desenharAcoesEpisodioCorpo(void);
+static float nfSkipBtnY(float h);
 // O botao de pular e OSD: camada ampliada (escala.h), na tela virtual.
 static void desenharAcoesEpisodio(void){
   ESCALA_INI();
@@ -5847,7 +5848,7 @@ static void desenharAcoesEpisodioCorpo(void){
     float w=plrui_botao_nf_largura(rot,ico);
     const float h=64.0f;
     float k=anim, x=PLR_MARGEM+24.0f;
-    float ya=NV_VTELA_H-96.0f-h, yb=transporteBarraY()-40.0f-h;
+    float ya=NV_VTELA_H-96.0f-h, yb=nfPl()?nfSkipBtnY(h):transporteBarraY()-40.0f-h;
     GfxRect p={x,ya+(yb-ya)*k,w,h};
     if (ponteiroNoPlayer()) ponteiro_alvo(p.x, p.y, p.w, p.h, ponteiroSkip, NULL, 0, 0);
     if(!visivel) gfx_veu_css((GfxRect){0,NV_VTELA_H-300.0f,NV_VTELA_W,300.0f},0,1.0f,1.0f,0.60f*entrada*(1.0f-anim));
