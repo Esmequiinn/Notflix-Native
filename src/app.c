@@ -514,10 +514,9 @@ static void marcarFonteMorta(int indice) {
   else stream_vod_falhou(indice);
 }
 // A fonte que vai para o player e outra candidata: a prova recomeca.
-// So vai pelo proxy o que o backend nao abre sozinho: fonte com cabecalhos
-// proprios (nube+/header) ou um .ts (para poder adiantar). mp4, mkv, DASH,
-// debrid e redirecionadores sem extensao tocam direto, como antes do proxy —
-// mandar tudo isso ao proxy quebrava fontes que ja funcionavam.
+// So vai pelo proxy JA NA ABERTURA o que o backend nao abre sozinho: fonte com
+// cabecalhos proprios (nube+/header) ou um .ts explicito (para poder adiantar).
+// mp4, mkv, DASH e debrid com extensao conhecida tocam direto.
 static int vodRotearProxy(const char *url, size_t nb) {
   int ehTs;
   if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
@@ -525,6 +524,27 @@ static int vodRotearProxy(const char *url, size_t nb) {
   ehTs = nb >= 3 && !strncasecmp(url + nb - 3, ".ts", 3);
   return video_cabecalhos()[0] || ehTs;
 }
+// Um redirecionador SEM extensao conhecida (DeepFlix: /resolve/<hash>) pode
+// cair num .ts, que precisa do proxy para adiantar. Nao da para saber sem
+// resolver, entao a fonte abre nativa e, se a resolucao der .ts, troca-se pelo
+// proxy ainda na carga (vigiarProxyTs). Extensao de video direta nao resolve
+// para .ts: fica nativa e nunca passa pelo proxy.
+static int vodPodeSerTs(const char *url, size_t nb) {
+  const char *ponto = NULL, *barra = NULL, *p;
+  size_t el;
+  if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
+  if (proxyts_e_url(url) || strstr(url, ".m3u8") || strstr(url, ".mpd")) return 0;
+  for (p = url; p < url + nb; p++) { if (*p == '.') ponto = p; else if (*p == '/') barra = p; }
+  if (!ponto || (barra && ponto < barra)) return 1;
+  el = (size_t)(url + nb - ponto);
+  if ((el == 4 && (!strncasecmp(ponto, ".mp4", 4) || !strncasecmp(ponto, ".mkv", 4) ||
+                   !strncasecmp(ponto, ".mov", 4) || !strncasecmp(ponto, ".avi", 4))) ||
+      (el == 5 && !strncasecmp(ponto, ".webm", 5)) ||
+      (el == 3 && !strncasecmp(ponto, ".ts", 3))) return 0;
+  return 1;
+}
+static int  proxyTsPendente;
+static char proxyTsUrl[NV_MEDIA_URL_MAX];
 static void definirFonteVOD(const char *url) {
   const char *alvo = url, *corte;
   char px[NV_MEDIA_URL_MAX];
@@ -532,6 +552,7 @@ static void definirFonteVOD(const char *url) {
   fonteVODRetentou = 0;
   fonteVODSegunda = 0;
   vodRenovou = 0;
+  proxyTsPendente = 0;
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
@@ -541,9 +562,40 @@ static void definirFonteVOD(const char *url) {
       alvo = px;
       fonteVODSegunda = 1;
     }
+  } else if (vodPodeSerTs(url, nb)) {
+    snprintf(proxyTsUrl, sizeof proxyTsUrl, "%s", url);
+    proxyTsPendente = 1;
   }
   player_definir_fonte(alvo);
   fonteresolv_iniciar(url, video_cabecalhos());
+}
+// A fonte abriu nativa mas pode ser um redirecionador para .ts. Assim que a
+// resolucao (fonteresolv) chega e confirma .ts, troca pelo proxy ainda na carga
+// (antes do primeiro quadro, sem corte a vista). A retomada guardada
+// (retomarFonteSeg) sobrevive a troca, entao o ponto onde parou se mantem.
+static void vigiarProxyTs(void) {
+  const char *res, *corte;
+  size_t n;
+  char alvo[NV_MEDIA_URL_MAX];
+  if (!proxyTsPendente || fonteVODSegunda) return;
+  if (!player_aberto() || player_quer_sair() || player_id_canal()[0] ||
+      video_falhou() || player_fonte_falhou()) { proxyTsPendente = 0; return; }
+  // Trocar so durante a carga: depois do primeiro quadro seria um reload a vista.
+  if (video_pronto()) { proxyTsPendente = 0; return; }
+  res = fonteresolv_url(proxyTsUrl);
+  if (!res || !*res) return;
+  proxyTsPendente = 0;
+  corte = strpbrk(res, "?#");
+  n = corte ? (size_t)(corte - res) : strlen(res);
+  if (!(n >= 3 && !strncasecmp(res + n - 3, ".ts", 3))) return;
+  proxyts_definir_cabecalhos(video_cabecalhos());
+  if (!proxyts_url_prog(res, alvo, sizeof alvo)) return;
+  fonteVODSegunda = 1;
+  player_voltar_a_esperar();
+  player_definir_fonte(alvo);
+  fonteVODDesde = SDL_GetTicks();
+  printf("[fonte] resolveu para .ts: passando pelo proxy para adiantar\n");
+  fflush(stdout);
 }
 #define CANAL_FONTE_PRAZO_MS 25000
 // PRAZO CURTO para fonte que JA PROVOU estar ruim. A conferencia de playlist
@@ -759,6 +811,7 @@ static void limparFonteVOD(void) {
   fonteVODTentativas = 0;
   fonteVODRetentou = 0;
   fonteVODSegunda = 0;
+  proxyTsPendente = 0;
   provaZerar();
   fonteVODDesde = 0;
   fonteManualDesde = 0;
@@ -3145,6 +3198,7 @@ static void vigiarAberturaManual(void) {
   FontevoltaSinais g;
   Uint32 desde;
   registrarFonteVODTocando();
+  vigiarProxyTs();
   if (!fonteManualDesde) return;
   if (!player_aberto() || player_quer_sair() || player_id_canal()[0] ||
       fonteVODAutomatica || aguardandoFonte != 0) {
