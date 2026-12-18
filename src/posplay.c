@@ -524,12 +524,12 @@ void posplay_atualizar(float dt, Uint32 agora, double posSeg, double durSeg,
   // Recuo e busca pendente suspendem a mesma contagem configuravel.
   if (visivel && serie && janelaSerie && !recuou && !aguardaBusca) {
     // #202: a 1,5x os segundos do arquivo passam mais depressa que os do relogio.
+    // A contagem corre desde o inicio dos creditos mesmo quando o titulo tem
+    // cena pos-creditos: no episodio e o proximo que importa, e o aviso de cena
+    // pos-creditos ja alerta quem quer ficar. (So o filme segura a cena.)
     double resta = vel_tempo_real(durSeg - posSeg, player_velocidade_efetiva());
-    if (aguardaCena) fecharEm = 0;
-    else {
-      fecharEm = posplay_contagem(agora, fecharEm, resta, ajustes_proximo_auto(), ajustes_proximo_contagem());
-      if (fecharEm && reacao_engajada()) fecharEm += (Uint32)(dt * 1000.0f + 0.5f);
-    }
+    fecharEm = posplay_contagem(agora, fecharEm, resta, ajustes_proximo_auto(), ajustes_proximo_contagem());
+    if (fecharEm && reacao_engajada()) fecharEm += (Uint32)(dt * 1000.0f + 0.5f);
   }
 
   // A contagem so vale para o proximo episodio.
@@ -573,12 +573,18 @@ int posplay_evento(const SDL_Event *e) {
       else cenaPendente = 1;
       esconder(); return 1;
     }
+    if (serie && (k == SDLK_UP || k == SDLK_LEFT || k == SDLK_RIGHT)) return 1;
     return 0;
   }
   if (serie) {
     if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
       player_aprender_creditos(); pedT = proxT; pedE = proxE; pedAutomatico = 0; esconder(); return 1;
     }
+    // So ha um botao: as setas nao saem do cartao. Sem isto, CIMA vazava para o
+    // OSD, que escondia este botao e parava a contagem — o proximo episodio
+    // deixava de entrar sozinho e nao dava para seleciona-lo. BAIXO (acima)
+    // segue levando aos controles.
+    if (k == SDLK_UP || k == SDLK_LEFT || k == SDLK_RIGHT) return 1;
     return 0;
   }
   { int n = extras_n_relacionados();
@@ -696,9 +702,10 @@ static void posplay_desenharCorpo_(Uint32 agora, float baseY) {
   }
 
   if (serie) {
-    int resta = fecharEm > agora ? (int)((fecharEm - agora + 999) / 1000) : 0;
+    double total = (double)ajustes_proximo_contagem() * 1000.0;
+    double restaMs = fecharEm > agora ? (double)(fecharEm - agora) : 0.0;
     float sobe = (1.0f - a) * 20.0f;
-    float frac = resta > 0 ? anim_clamp(1.0f - (float)resta / (float)ajustes_proximo_contagem(), 0.0f, 1.0f) : 0.0f;
+    float frac = (fecharEm && total > 0.0) ? anim_clamp(1.0f - (float)(restaMs / total), 0.0f, 1.0f) : 0.0f;
     float w = plrui_botao_nf_largura("Próximo episódio", "pl_play-f");
     const float h = 64.0f;
     GfxRect p = { NV_TELA_W - x - 24.0f - w, NV_TELA_H - 96.0f - h + sobe, w, h };
