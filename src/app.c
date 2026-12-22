@@ -556,7 +556,16 @@ static void definirFonteVOD(const char *url) {
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
-  if (vodRotearProxy(url, nb)) {
+  // Lista .m3u8 do Addon Latam (host addonlatam / rota /px/) ou HLS com
+  // cabecalhos proprios: so a playlist passa pelo proxy e os segmentos vao
+  // diretos. Nao mexe nas demais fontes .m3u8, que seguem nativas.
+  if (proxyts_hls_candidata(url, video_cabecalhos())) {
+    proxyts_definir_cabecalhos(video_cabecalhos());
+    if (proxyts_url_hls(url, px, sizeof px)) {
+      alvo = px;
+      fonteVODSegunda = 1;
+    }
+  } else if (vodRotearProxy(url, nb)) {
     proxyts_definir_cabecalhos(video_cabecalhos());
     if (proxyts_url_prog(url, px, sizeof px)) {
       alvo = px;
