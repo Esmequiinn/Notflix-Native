@@ -556,16 +556,11 @@ static void definirFonteVOD(const char *url) {
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
-  // Lista .m3u8 do Addon Latam (host addonlatam / rota /px/) ou HLS com
-  // cabecalhos proprios: so a playlist passa pelo proxy e os segmentos vao
-  // diretos. Nao mexe nas demais fontes .m3u8, que seguem nativas.
-  if (proxyts_hls_candidata(url, video_cabecalhos())) {
-    proxyts_definir_cabecalhos(video_cabecalhos());
-    if (proxyts_url_hls(url, px, sizeof px)) {
-      alvo = px;
-      fonteVODSegunda = 1;
-    }
-  } else if (vodRotearProxy(url, nb)) {
+  // HLS (.m3u8) abre nativo primeiro: o player do Tizen toca a maioria das
+  // listas sozinho. So quando a lista falha de verdade o failover a leva ao
+  // proxy HLS (tentarProximaFonteVOD). nube+ e .ts continuam indo pelo proxy
+  // ja na abertura (vodRotearProxy/vigiarProxyTs), para poder adiantar.
+  if (vodRotearProxy(url, nb)) {
     proxyts_definir_cabecalhos(video_cabecalhos());
     if (proxyts_url_prog(url, px, sizeof px)) {
       alvo = px;
@@ -3608,7 +3603,10 @@ static void tentarProximaFonteVOD(void) {
       const char *corte = strpbrk(base, "?#");
       size_t nbase = corte ? (size_t)(corte - base) : strlen(base);
       int ehTs = nbase >= 3 && !strncasecmp(base + nbase - 3, ".ts", 3);
-      if ((s->cabecalhos[0] || ehTs) && httpish && !hls) {
+      if (hls && s->cabecalhos[0] && httpish) {
+        proxyts_definir_cabecalhos(s->cabecalhos);
+        if (proxyts_url_hls(base, alvo, sizeof alvo)) nova = alvo;
+      } else if ((s->cabecalhos[0] || ehTs) && httpish && !hls) {
         proxyts_definir_cabecalhos(s->cabecalhos);
         if (proxyts_url_prog(base, alvo, sizeof alvo)) nova = alvo;
       }
