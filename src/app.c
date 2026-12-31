@@ -528,16 +528,22 @@ static int vodRotearProxy(const char *url, size_t nb) {
 // terminando em master.m3u8. O player nativo nao abre esse formato (urlset
 // multi-qualidade), entao vai pelo proxy HLS ja na abertura -- so a playlist
 // passa pelo proxy e os segmentos vao diretos. Outros .m3u8 seguem nativos.
-static int vodListaHls(const char *url, size_t nb) {
-  char low[1024];
-  size_t i;
-  if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
-  if (proxyts_e_url(url)) return 0;
-  if (nb >= sizeof low) nb = sizeof low - 1;
-  for (i = 0; i < nb; i++) low[i] = (char)(url[i] >= 'A' && url[i] <= 'Z' ? url[i] + 32 : url[i]);
-  low[nb] = 0;
-  if (!strstr(low, "/hls2/")) return 0;
-  return nb >= 12 && !strcmp(low + nb - 12, "/master.m3u8");
+static int vodHlsPo(const char *url, char *out, size_t n) {
+  const char *p = url, *fim;
+  size_t h;
+  if (out && n) out[0] = 0;
+  if (!url || !out || !n) return 0;
+  while ((p = strstr(p, "po="))) {
+    if (p == url || p[-1] == '?' || p[-1] == '&') break;
+    p += 3;
+  }
+  if (!p) return 0;
+  p += 3;
+  fim = p + strcspn(p, "&");
+  h = (size_t)(fim - p);
+  if (!h || h > 160) return 0;
+  snprintf(out, n, "Referer: https://%.*s/\nOrigin: https://%.*s\n", (int)h, p, (int)h, p);
+  return 1;
 }
 // Um redirecionador SEM extensao conhecida (DeepFlix: /resolve/<hash>) pode
 // cair num .ts, que precisa do proxy para adiantar. Nao da para saber sem
@@ -562,8 +568,9 @@ static int  proxyTsPendente;
 static char proxyTsUrl[NV_MEDIA_URL_MAX];
 static void definirFonteVOD(const char *url) {
   const char *alvo = url, *corte;
-  char px[NV_MEDIA_URL_MAX];
+  char px[NV_MEDIA_URL_MAX], hlsRef[320];
   size_t nb;
+  int ehHls, temPo;
   fonteVODRetentou = 0;
   fonteVODSegunda = 0;
   vodRenovou = 0;
@@ -571,12 +578,15 @@ static void definirFonteVOD(const char *url) {
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
-  // Lista HLS dos scrapers (/hls2/.../master.m3u8) vai pelo proxy HLS ja na
-  // abertura: o nativo nao abre esse formato. Os demais .m3u8 abrem nativos e,
-  // se falharem, o failover os leva ao proxy (tentarProximaFonteVOD). nube+ e
-  // .ts continuam indo pelo proxy na abertura (vodRotearProxy/vigiarProxyTs).
-  if (vodListaHls(url, nb)) {
-    proxyts_definir_cabecalhos(video_cabecalhos());
+  // HLS que exige Referer vai pelo proxy HLS ja na abertura (o player da TV nao
+  // envia cabecalhos aos segmentos): com os proxyHeaders do addon, ou — quando
+  // o addon nao os manda e o Referer so vem no po= da URL (Vimeos/StreamWish) —
+  // montado a partir do po=. HLS sem nada disso abre nativo. nube+ e .ts seguem
+  // pelo proxy na abertura (vodRotearProxy/vigiarProxyTs).
+  ehHls = url && strstr(url, ".m3u8") != NULL;
+  temPo = ehHls && !video_cabecalhos()[0] && vodHlsPo(url, hlsRef, sizeof hlsRef);
+  if (ehHls && (video_cabecalhos()[0] || temPo)) {
+    proxyts_definir_cabecalhos(temPo ? hlsRef : video_cabecalhos());
     if (proxyts_url_hls(url, px, sizeof px)) {
       alvo = px;
       fonteVODSegunda = 1;
