@@ -524,6 +524,21 @@ static int vodRotearProxy(const char *url, size_t nb) {
   ehTs = nb >= 3 && !strncasecmp(url + nb - 3, ".ts", 3);
   return video_cabecalhos()[0] || ehTs;
 }
+// Lista HLS dos scrapers (Vimeos/StreamWish/VidHide): rota com /hls2/ e
+// terminando em master.m3u8. O player nativo nao abre esse formato (urlset
+// multi-qualidade), entao vai pelo proxy HLS ja na abertura -- so a playlist
+// passa pelo proxy e os segmentos vao diretos. Outros .m3u8 seguem nativos.
+static int vodListaHls(const char *url, size_t nb) {
+  char low[1024];
+  size_t i;
+  if (!url || (strncmp(url, "http://", 7) && strncmp(url, "https://", 8))) return 0;
+  if (proxyts_e_url(url)) return 0;
+  if (nb >= sizeof low) nb = sizeof low - 1;
+  for (i = 0; i < nb; i++) low[i] = (char)(url[i] >= 'A' && url[i] <= 'Z' ? url[i] + 32 : url[i]);
+  low[nb] = 0;
+  if (!strstr(low, "/hls2/")) return 0;
+  return nb >= 12 && !strcmp(low + nb - 12, "/master.m3u8");
+}
 // Um redirecionador SEM extensao conhecida (DeepFlix: /resolve/<hash>) pode
 // cair num .ts, que precisa do proxy para adiantar. Nao da para saber sem
 // resolver, entao a fonte abre nativa e, se a resolucao der .ts, troca-se pelo
@@ -556,11 +571,17 @@ static void definirFonteVOD(const char *url) {
   provaZerar();
   corte = url ? strpbrk(url, "?#") : NULL;
   nb = url ? (corte ? (size_t)(corte - url) : strlen(url)) : 0;
-  // HLS (.m3u8) abre nativo primeiro: o player do Tizen toca a maioria das
-  // listas sozinho. So quando a lista falha de verdade o failover a leva ao
-  // proxy HLS (tentarProximaFonteVOD). nube+ e .ts continuam indo pelo proxy
-  // ja na abertura (vodRotearProxy/vigiarProxyTs), para poder adiantar.
-  if (vodRotearProxy(url, nb)) {
+  // Lista HLS dos scrapers (/hls2/.../master.m3u8) vai pelo proxy HLS ja na
+  // abertura: o nativo nao abre esse formato. Os demais .m3u8 abrem nativos e,
+  // se falharem, o failover os leva ao proxy (tentarProximaFonteVOD). nube+ e
+  // .ts continuam indo pelo proxy na abertura (vodRotearProxy/vigiarProxyTs).
+  if (vodListaHls(url, nb)) {
+    proxyts_definir_cabecalhos(video_cabecalhos());
+    if (proxyts_url_hls(url, px, sizeof px)) {
+      alvo = px;
+      fonteVODSegunda = 1;
+    }
+  } else if (vodRotearProxy(url, nb)) {
     proxyts_definir_cabecalhos(video_cabecalhos());
     if (proxyts_url_prog(url, px, sizeof px)) {
       alvo = px;
