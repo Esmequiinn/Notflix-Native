@@ -2,7 +2,7 @@
 
 [Español](README.es.md)
 
-**Notflix nativa** is a version of [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy) with an interface inspired by [Notflix](https://github.com/DaoeZ/notflix) (the Nuvio fork by DaoeZ), for Samsung Tizen TVs.
+**Notflix native** is a version of [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy) with an interface inspired by [Notflix](https://github.com/DaoeZ/notflix) (the Nuvio fork by DaoeZ), for Samsung Tizen TVs.
 
 Under the hood it is the same native C app (SDL2 + OpenGL ES) that uses the TV's player, with the same account, add-ons and settings as Nuvio. What changes is the look: home, title details, search, My list, calendar, collections, profiles and player redesigned taking the Notflix interface as inspiration.
 
