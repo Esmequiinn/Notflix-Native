@@ -1,58 +1,65 @@
 # Notflix nativa
 
-**Notflix nativa** es una versión de [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy) con una interfaz al estilo Netflix, hecha para teles Samsung con Tizen.
+[Español](README.es.md)
 
-Por dentro es la misma app nativa en C (SDL2 + OpenGL ES) que usa el reproductor de la tele, con la misma cuenta, add-ons y ajustes de Nuvio. Lo que cambia es la cara: inicio, ficha de títulos, búsqueda, Mi lista, calendario, colecciones, perfiles y reproductor rediseñados para parecerse a Netflix.
+**Notflix nativa** is a version of [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy) with an interface inspired by [Notflix](https://github.com/DaoeZ/notflix) (the Nuvio fork by DaoeZ), for Samsung Tizen TVs.
 
-Es un fork no oficial. No tiene relación con NuvioMedia ni con Netflix; todo el crédito de Nuvio es de sus autores.
+Under the hood it is the same native C app (SDL2 + OpenGL ES) that uses the TV's player, with the same account, add-ons and settings as Nuvio. What changes is the look: home, title details, search, My list, calendar, collections, profiles and player redesigned taking the Notflix interface as inspiration.
 
-<p align="center">
-  <a href="https://github.com/Esmequiinn/Notflix-Native/releases/latest"><strong>Descargar la última versión</strong></a>
-</p>
-
-## Capturas
+It is a **personal, unofficial project**, made for personal use on Samsung Tizen TVs. It is inspired by the [Notflix](https://github.com/DaoeZ/notflix) project (DaoeZ) and uses [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy) as its base, which in turn comes from [Nuvio](https://github.com/NuvioMedia). It is not affiliated with, associated with or endorsed by any of them; all credit belongs to their authors.
 
 <p align="center">
-  <img src="docs/screenshots/inicio-destacado.jpg" alt="Inicio con título destacado" width="49%">
-  <img src="docs/screenshots/inicio.jpg" alt="Inicio" width="49%">
+  <a href="https://github.com/Esmequiinn/Notflix-Native/releases/latest"><strong>Download the latest version</strong></a>
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/inicio-destacado.jpg" alt="Home with featured title" width="49%">
+  <img src="docs/screenshots/inicio.jpg" alt="Home" width="49%">
 </p>
 <p align="center">
-  <img src="docs/screenshots/ficha.jpg" alt="Ficha de un título" width="49%">
-  <img src="docs/screenshots/buscar.jpg" alt="Búsqueda" width="49%">
+  <img src="docs/screenshots/ficha.jpg" alt="Title page" width="49%">
+  <img src="docs/screenshots/buscar.jpg" alt="Search" width="49%">
 </p>
 
 
-## Qué cambia frente a Nuvio Legacy
+## What's different from Nuvio Legacy
 
-- **Barra superior** con Buscar, Inicio, Mi lista, Calendario y Configuración, y el perfil a la izquierda.
-- **Inicio** con un título destacado a pantalla completa, filas de pósters y vista previa al pasar por los títulos.
-- **Ficha** del título con fondo grande, logo, datos, reparto, temporadas y episodios en tarjetas, y "También te podría gustar".
-- **Búsqueda** con teclado en pantalla, búsquedas recientes y soporte para teclado físico.
-- **Mi lista, calendario y colecciones** en cuadrícula, con pestañas centradas.
-- **Menú de título** (mantener OK) para guardar, marcar como visto y más.
-- **Selector de perfiles** y **reproductor** con controles e indicaciones al estilo Netflix.
-- **Configuración** con las mismas opciones de Nuvio, organizada en paneles.
+- **Top bar** with Search, Home, My list, Calendar and Settings, and the profile on the left.
+- **Home** with a full-screen featured title, poster rows and a preview as you move across titles.
+- **Title page** with a large backdrop, logo, info, cast, seasons and episodes in cards, and "More like this".
+- **Search** with an on-screen keyboard, recent searches and physical keyboard support.
+- **My list, calendar and collections** in a grid, with centered tabs.
+- **Title menu** (hold OK) to save, mark as watched and more.
+- **Profile selector** and **player** with redesigned controls and hints.
+- **Settings** with the same Nuvio options, organized into panels.
 
-## Instalar
+## Install
 
-Cada versión publica dos paquetes `.tpk`. Elige el de tu tele:
+Each release publishes two `.tpk` packages. Pick the one for your TV:
 
-| Tele (año) | Tizen | Archivo |
+| TV (year) | Tizen | File |
 | --- | --- | --- |
 | 2018–2020 | 4.0 – 5.5 | `Notflix-X.Y.Z-NuvioTpk40.tpk` |
-| 2024 en adelante | 8 – 9 | `Notflix-X.Y.Z-NuvioTpk.tpk` |
+| 2024 onward | 8 – 9 | `Notflix-X.Y.Z-NuvioTpk.tpk` |
 
-La primera vez se instala con [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung). Después la app avisa cuando hay una versión nueva y se actualiza sola desde la tele.
+The first time, install it with [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung). After that the app notifies you when a new version is available and updates itself from the TV.
 
-Probada principalmente en una Samsung UN32T4300 (Tizen 5.5).
+Tested mainly on a Samsung UN32T4300 (Tizen 5.5).
 
-## Basada en
+## Notice
 
-- [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy), el cliente nativo de Nuvio para teles.
-- [Nuvio](https://github.com/NuvioMedia), el proyecto original.
+Notflix nativa is a personal, non-profit, hobby project for use on the author's own Samsung TVs. It is not an official product and has no backing, affiliation or association with Notflix (DaoeZ), NuvioMedia, Nuvio or the authors of Nuvio Native Legacy. It takes inspiration from the Notflix project and is based on Nuvio Native Legacy, and credit for each belongs to its authors. It does not distribute any content: it is only an interface that uses the account, add-ons and settings each person configures. Any trademarks, logos and content that appear belong to their owners.
 
-## Licencia
+## Based on and inspired by
 
-[GNU General Public License v3.0](LICENSE), igual que el proyecto del que viene.
+- [Notflix](https://github.com/DaoeZ/notflix) (DaoeZ), the Nuvio fork whose interface inspired this version.
+- [Nuvio Native Legacy](https://github.com/iqui27/nuvio-native-legacy), the native Nuvio client for TVs and the base of this project.
+- [Nuvio](https://github.com/NuvioMedia), the original project.
 
-"Nuvio" y su logo pertenecen a sus autores originales. "Netflix" es una marca de Netflix, Inc.; este proyecto solo imita el estilo de su interfaz y no está relacionado con ella. Las imágenes que se descargan al usar la app (TMDB, Trakt, add-ons) pertenecen a sus dueños.
+## License
+
+[GNU General Public License v3.0](LICENSE), same as the project it comes from.
+
+"Nuvio" and its logo belong to their original authors, and "Notflix" to its own. The images downloaded while using the app (TMDB, Trakt, add-ons) belong to their owners.
