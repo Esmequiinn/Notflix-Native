@@ -852,29 +852,41 @@ static int pxSegRecebe(void *o, const char *d, size_t n) {
 static void pxHlsSegmento(PxConexao *c, const char *url, const char *cabs) {
   PxSeg g;
   int64_t bytes = 0;
-  int st = 0, cross = 0, r;
+  int st = 0, cross = 0, r = -1, tent;
   char *fin = malloc(8192);
-  memset(&g, 0, sizeof g);
-  g.c = c;
-  g.pre = malloc(65536 + 4096);
-  if (!fin || !g.pre) { free(fin); free(g.pre); pxRecusar(c->s); return; }
-  r = rede_fluxo64(url, cabs && *cabs ? cabs : NULL, 0, pxSegRecebe, &g, &g.total, &st, NULL, fin, &cross, 20000, &bytes);
-  if (!g.enviado) {
+  unsigned char *pre = malloc(65536 + 4096);
+  if (!fin || !pre) { free(fin); free(pre); pxRecusar(c->s); return; }
+  // Ate 3 tentativas com 30 s cada: Vimeos limita a conexao e o primeiro
+  // pedaco depois de um salto pode demorar 6-18 s, entao nao se desiste na
+  // primeira resposta lenta. So reintenta se nada foi enviado ainda; 401/403/404
+  // sao definitivos (credencial vencida — repedir a fonte ao addon) e nao se
+  // reintenta. pxDormir respeita o cancelamento da sessao.
+  for (tent = 0; tent < 3 && pxViva(c); tent++) {
+    memset(&g, 0, sizeof g);
+    g.c = c;
+    g.pre = pre;
+    bytes = 0; st = 0; cross = 0;
+    r = rede_fluxo64(url, cabs && *cabs ? cabs : NULL, 0, pxSegRecebe, &g, &g.total, &st, NULL, fin, &cross, 30000, &bytes);
+    if (g.enviado) break;
     if ((r == 0 || r == 1) && st >= 200 && st < 300 && g.npre) {
       long off = pxInicioLonge(g.pre, g.npre);
       g.total = (int64_t)g.npre;
       pxSegCabecalho(&g, off >= 0 ? "video/mp2t" : "application/octet-stream", off >= 0 ? off : 0);
-    } else {
-      printf("[proxy-hls] sessao %u: segmento falhou (HTTP %d)\n", c->sessao, st);
-      fflush(stdout);
-      pxRecusar(c->s);
+      break;
     }
+    if (st == 401 || st == 403 || st == 404) break;
+    if (tent < 2) pxDormir(c, 500);
+  }
+  if (!g.enviado) {
+    printf("[proxy-hls] sessao %u: segmento falhou (HTTP %d)\n", c->sessao, st);
+    fflush(stdout);
+    pxRecusar(c->s);
   } else if (r < 0) {
     printf("[proxy-hls] sessao %u: segmento cortado (HTTP %d, %lld B)\n", c->sessao, st, (long long)bytes);
     fflush(stdout);
   }
   free(fin);
-  free(g.pre);
+  free(pre);
 }
 
 typedef struct { PxConexao *c; int64_t resta; } PxProg;
