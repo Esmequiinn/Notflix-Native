@@ -1,4 +1,4 @@
-# Notflix nativa
+# Notflix Samsung Native
 
 [Español](README.es.md)
 
